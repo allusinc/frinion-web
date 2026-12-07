@@ -1157,35 +1157,36 @@
 
       const box = document.getElementById("liveResultBox");
       const s = data.bizSummary || {};
-      const biz = data.bizInfo || {};
-      const bizList = biz.bmanBscInfrInqrDVOList || (Array.isArray(biz) ? biz : []);
-      const mainBiz = bizList[0] || biz;
-      const bizName = s.bizName || mainBiz.fnm || biz.txprNm || mainBiz.txprNm || "(상호 미확인)";
-      const bizNo = s.bizNo || mainBiz.txprDscmNo || biz.txprDscmNo || "-";
-      const emplCnt = s.emplCnt || mainBiz.emplCnt || "0";
-      const addr = s.addr || mainBiz.roadBscAdr || mainBiz.ldAdr || "-";
-      const extraBizHtml = (s.allBiz && s.allBiz.length > 1)
-        ? `<div class="summary-row"><span>보유 사업장 수</span><strong>${s.allBiz.length}개 (${s.allBiz.map(x => x.bizName).filter(Boolean).join(", ")})</strong></div>`
+      const allBiz = Array.isArray(s.allBiz) ? s.allBiz : [];
+      const mainBiz = allBiz[0] || {};
+      const bizName = s.bizName || mainBiz.bizName || "(등록된 사업장 없음)";
+      const bizNo = s.bizNo || mainBiz.bizNo || "-";
+      const bizType = s.bizType || mainBiz.bizType || "-";
+      const addr = s.addr || mainBiz.addr || "-";
+
+      const bizCardsHtml = allBiz.length > 1
+        ? `<div style="font-weight:700;color:var(--navy);margin:12px 0 6px;">보유 사업장 전체 (${allBiz.length}곳)</div>` +
+          allBiz.map((b, i) => `
+            <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">
+              <div style="font-weight:700;color:var(--text);">${i + 1}. ${b.bizName || "-"} <span style="font-size:12px;color:var(--blue);font-weight:600;">${b.bizType || ""}</span></div>
+              <div style="font-size:12.5px;color:var(--muted);margin-top:2px;">사업자번호: ${b.bizNo || "-"} · ${b.addr || "-"}</div>
+            </div>
+          `).join("")
         : "";
+
       const bizNote = data.bizStatus && data.bizStatus !== "OK"
         ? `<div style="color:#b45309;font-size:12px;margin-bottom:8px;">사업자 조회 안내: ${data.bizMessage || data.bizStatus}</div>`
         : "";
 
-      const reports = Array.isArray(data.taxReport) ? data.taxReport : [];
-      let reportHtml = reports.length
-        ? reports.slice(0, 5).map(r => `<div class="summary-row"><span>${r.WrtDt || r.AttrYr || "신고"}</span><strong>${r.SingoGubun || r.TaxAmt || JSON.stringify(r).slice(0, 40)}</strong></div>`).join("")
-        : `<div style="color:var(--muted);font-size:12.5px;">본인인증이 완료되었습니다. 상세 세액공제·신고내역은 정밀 검토 신청 시 세무사가 확인해 드립니다.</div>`;
-
       box.innerHTML = `
-        <div style="font-weight:800;color:var(--green);margin-bottom:10px;">✅ 홈택스 본인인증 완료</div>
+        <div style="font-weight:800;color:var(--green);margin-bottom:10px;">✅ 홈택스 본인인증 및 사업자 목록 조회 완료</div>
         ${bizNote}
-        <div class="summary-row"><span>상호명</span><strong>${bizName}</strong></div>
+        <div class="summary-row"><span>대표 상호명</span><strong>${bizName}</strong></div>
         <div class="summary-row"><span>사업자번호</span><strong>${bizNo}</strong></div>
-        ${extraBizHtml}
-        <div class="summary-row"><span>등록 직원 수</span><strong>${emplCnt}명</strong></div>
+        <div class="summary-row"><span>사업자 유형</span><strong>${bizType}</strong></div>
         <div class="summary-row"><span>사업장 소재지</span><strong>${addr}</strong></div>
-        <div style="font-weight:700;color:var(--navy);margin:12px 0 6px;">최근 신고 내역</div>
-        ${reportHtml}
+        ${bizCardsHtml}
+        <div style="color:var(--muted);font-size:12.5px;margin-top:10px;">상세 세액공제·경정청구 환급액은 아래 신청 시 제휴 세무사가 전수 검토해 드립니다.</div>
         <button type="button" onclick="applyLiveToConsult('${bizName.replace(/'/g,"")}','${bizNo}')" style="width:100%;margin-top:14px;padding:13px;border:none;border-radius:10px;background:var(--navy);color:#fff;font-weight:700;cursor:pointer;">
           이 조회 결과로 무료 정밀 검토 신청하기 →
         </button>
