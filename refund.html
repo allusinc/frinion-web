@@ -1540,7 +1540,8 @@
           authType: liveSession.authType,
           userName: liveSession.userName,
           birthDate: liveSession.birthDate,
-          phone: liveSession.phone
+          phone: liveSession.phone,
+          jumin: liveSession.juminFormatted
         })
       });
       const data = await res.json();
@@ -1583,7 +1584,12 @@
         body: JSON.stringify({ ...comwelSession, bizNo: sel.bizNo || "" })
       });
       const data = await res.json();
-      if (!data.ok || !data.authenticated) throw new Error(data.message || "고용·산재토탈 조회에 실패했습니다.");
+      if (!data.ok || !data.authenticated) {
+        const detail = [data.workers && data.workers.message, data.payroll && data.payroll.message]
+          .filter(Boolean)
+          .join(" / ");
+        throw new Error((data.message || "고용·산재토탈 조회에 실패했습니다.") + (detail ? " (" + detail + ")" : ""));
+      }
 
       const workers = data.workers || {};
       const payroll = data.payroll || {};

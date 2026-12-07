@@ -317,7 +317,7 @@ function emptyYear(n) {
 }
 
 async function collectHometax(apiKey, body, bizNo) {
-  const flat = async (extra, encryptedExtra) => (aesKey) => {
+  const flat = (extra, encryptedExtra) => async (aesKey) => {
     const payload = await authPayload(body, aesKey);
     if (extra) Object.assign(payload, extra);
     if (encryptedExtra) Object.assign(payload, await encryptFields(encryptedExtra, aesKey));
@@ -447,6 +447,16 @@ async function collectHometax(apiKey, body, bizNo) {
   const payrollTotal = sumAmount(payrollRows, ["TotalAmount", "SumAmount", "Amount", "Amt", "JigeubGeumAk"]);
 
   const notes = [];
+  const allStatuses = [
+    ...yearRows.flatMap((r) => [r.salesStatus, r.purchaseStatus]),
+    ...Object.values(taxDocs).map((t) => t.status)
+  ];
+  const okCount = allStatuses.filter((s) => s === "OK").length;
+  if (allStatuses.length && okCount === 0) {
+    notes.push("자료 조회가 모두 실패했습니다. 간편인증 세션이 만료되었을 수 있으니 다시 조회해 주세요.");
+  } else if (okCount > 0 && okCount < allStatuses.length) {
+    notes.push(`자료 ${allStatuses.length - okCount}건은 조회되지 않았습니다(미신고·조회불가).`);
+  }
   if (byKey.payroll && byKey.payroll._http === 404) notes.push("지급명세서 제출내역 API가 이 계정에서 열려 있지 않습니다(HTTP 404). 틸코 고객센터 확인 필요.");
   else if (byKey.payroll && byKey.payroll.Status !== "OK") notes.push("지급명세서 제출내역 조회 실패: " + (byKey.payroll.TargetMessage || byKey.payroll.Message || byKey.payroll.Status));
 
@@ -573,7 +583,13 @@ async function callComwelData(apiKey, body, bizNo, path, candidates) {
         Token: body.token,
         TxId: body.txId,
         ...(await encryptFields(
-          { UserName: body.userName, BirthDate: digits(body.birthDate), UserCellphoneNumber: digits(body.phone), BusinessNumber: bizNo },
+          {
+            UserName: body.userName,
+            BirthDate: digits(body.birthDate),
+            UserCellphoneNumber: digits(body.phone),
+            IdentityNumber: digits(body.jumin),
+            BusinessNumber: bizNo
+          },
           aesKey
         ))
       };
@@ -587,6 +603,12 @@ async function callComwelData(apiKey, body, bizNo, path, candidates) {
     }
   }
   return { res: last, tried: null };
+}
+
+/** 고용·산재토탈은 별도 logincheck 경로가 없어, 데이터 호출의 '토큰 검증 실패'로 승인 여부를 판단한다. */
+function isAuthPending(res) {
+  const msg = String((res && (res.Message || res.TargetMessage)) || "");
+  return /토큰 검증 실패|토큰이 유효하지|인증이 완료되지/.test(msg);
 }
 
 /* ------------------------------------------------------------------ */
@@ -716,10 +738,16 @@ export default {
       if (!env.TILKO_API_KEY) return json({ ok: false, code: "MISSING_API_KEY", message: "TILKO_API_KEY가 설정되지 않았습니다." }, 503);
       try {
         const body = await request.json();
+        // 검증 결과: kcomwel 간편인증은 IdentityNumber(주민등록번호, 암호화)가 필수다.
         const result = await callTilko(env.TILKO_API_KEY, "/api/v1.0/kcomwelsimpleauth/simpleauthrequest", async (aesKey) => ({
           PrivateAuthType: String(body.authType ?? "0"),
           ...(await encryptFields(
-            { UserName: body.userName, BirthDate: digits(body.birthDate), UserCellphoneNumber: digits(body.phone) },
+            {
+              UserName: body.userName,
+              BirthDate: digits(body.birthDate),
+              UserCellphoneNumber: digits(body.phone),
+              IdentityNumber: digits(body.jumin)
+            },
             aesKey
           ))
         }));
@@ -741,20 +769,6 @@ export default {
         const body = await request.json();
         const bizNo = digits(body.bizNo);
 
-        const loginCheck = await callTilko(env.TILKO_API_KEY, "/api/v1.0/kcomwelsimpleauth/logincheck", async (aesKey) => ({
-          Auth: await authPayload(body, aesKey)
-        }));
-
-        if (loginCheck.Status !== "OK") {
-          return json({
-            ok: false,
-            authenticated: false,
-            status: loginCheck.Status,
-            errorCode: loginCheck.ErrorCode,
-            message: loginCheck.TargetMessage || loginCheck.Message || "고용·산재토탈 인증이 완료되지 않았습니다."
-          });
-        }
-
         const worker = await callComwelData(env.TILKO_API_KEY, body, bizNo, "/api/v1.0/kcomwelsimpleauth/selectgeunrojagyiryeok", [
           { Year: String(new Date().getFullYear() - 1) },
           { StartDate: `${new Date().getFullYear() - 5}0101`, EndDate: `${new Date().getFullYear() - 1}1231` },
@@ -769,6 +783,35 @@ export default {
           {}
         ]);
         const payrollRows = findArray(payroll.res) || [];
+
+        if (isAuthPending(worker.res) || isAuthPending(payroll.res)) {
+          return json({
+            ok: false,
+            authenticated: false,
+            message: "아직 고용·산재토탈 인증이 완료되지 않았습니다. 스마트폰 승인 후 다시 눌러 주세요."
+          });
+        }
+
+        const gotData =
+          worker.res?.Status === "OK" ||
+          payroll.res?.Status === "OK" ||
+          workerRows.length > 0 ||
+          payrollRows.length > 0;
+
+        if (!gotData) {
+          return json({
+            ok: false,
+            authenticated: true,
+            message:
+              "고용·산재토탈 자료를 가져오지 못했습니다. (근로자 " +
+              (worker.res?.ErrorCode || worker.res?.Status || "-") +
+              " / 보수총액 " +
+              (payroll.res?.ErrorCode || payroll.res?.Status || "-") +
+              ") 틸코 고객센터에 이 API의 필수 파라미터 규격을 확인해야 합니다.",
+            workers: { errorCode: worker.res?.ErrorCode || null, message: worker.res?.TargetMessage || worker.res?.Message || null },
+            payroll: { errorCode: payroll.res?.ErrorCode || null, message: payroll.res?.TargetMessage || payroll.res?.Message || null }
+          });
+        }
 
         return json({
           ok: true,
@@ -798,7 +841,8 @@ export default {
 
     /* ---------------- static assets (HTML 은 캐시 금지) ---------------- */
     const res = await env.ASSETS.fetch(request);
-    if (url.pathname.endsWith(".html") || url.pathname === "/" || url.pathname === "") {
+    const ctype = res.headers.get("content-type") || "";
+    if (ctype.includes("text/html") || url.pathname.endsWith(".html") || url.pathname === "/" || url.pathname === "") {
       const headers = new Headers(res.headers);
       headers.set("Cache-Control", "no-cache, no-store, must-revalidate");
       headers.set("Pragma", "no-cache");
