@@ -703,6 +703,11 @@
       </div>
     </div>
 
+    <div style="margin-top:10px;">
+      <label style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;">사업자등록번호 <span style="font-weight:500;color:var(--muted);">(선택 · 사업장 자동조회가 안 될 때만)</span></label>
+      <input type="text" id="liveBizNo" placeholder="000-00-00000" style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14.5px;" />
+    </div>
+
     <label class="consent-box" style="margin:14px 0 6px;">
       <input type="checkbox" id="liveConsentCheck" />
       <span><strong>[필수] 본인확인 및 세무 검토를 위한 개인정보(주민등록번호 포함) 수집·이용에 동의합니다.</strong><br/>입력하신 정보는 홈택스 본인인증 및 경정청구 환급 검토·상담 관리 목적으로만 안전하게 보관·이용됩니다.</span>
@@ -1303,7 +1308,7 @@
       const res = await fetch("/api/hometax/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(liveSession)
+        body: JSON.stringify({ ...liveSession, bizNo: liveBizNoValue() })
       });
       const data = await res.json();
       if (!data.ok || !data.authenticated) {
@@ -1328,6 +1333,23 @@
   let liveMetro = true;
   let comwelSession = null;
   let liveSavedSession = null;
+
+  /** 사업자등록번호: 입력값 → 지난번 성공값(localStorage) 순 */
+  function liveBizNoValue() {
+    const el = document.getElementById("liveBizNo");
+    let v = (el && el.value ? el.value : "").replace(/[^0-9]/g, "");
+    if (!v) v = (localStorage.getItem("frinion_bizNo") || "").replace(/[^0-9]/g, "");
+    return v;
+  }
+
+  function liveBizNoRemember(bizNo) {
+    const d = String(bizNo || "").replace(/[^0-9]/g, "");
+    if (d.length === 10) {
+      try { localStorage.setItem("frinion_bizNo", d); } catch (e) {}
+      const el = document.getElementById("liveBizNo");
+      if (el && !el.value) el.value = d;
+    }
+  }
 
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -1368,6 +1390,7 @@
     }
 
     // 같은 인증 세션으로 재계산할 때 시트/알림이 중복 저장되지 않도록 1회만 기록
+    liveBizNoRemember(bizNo);
     const sessionKey = (data.selectedBiz && data.selectedBiz.bizNo ? data.selectedBiz.bizNo : "") + "|" + (liveSession ? liveSession.token : "");
     if (liveSavedSession !== sessionKey) {
       liveSavedSession = sessionKey;

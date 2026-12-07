@@ -9,11 +9,17 @@
  *  - POST /api/comwel/check   : 인증확인 + 상시근로자/보수총액 조회 (2단계)
  *
  * Tilko request rules (re-verified 2026-12-08 against api.tilko.net error codes)
- *  - v2.0  (/api/v2.0/.../SimpleAuthRequest, LoginCheck): auth fields nested under "Auth"
- *          for LoginCheck, flat for SimpleAuthRequest.
- *  - v1.0  (/api/v1.0/HometaxSimpleAuth/...): auth fields FLAT at the top level.
- *          Nesting them under "Auth" makes Tilko answer 8801026
- *          ("예기치 않은 오류가 발견되었습니다").
+ *  - ⚠ 2026-12-08 정정: 홈택스 간편인증은 **v1.0 계열이 정본**이다.
+ *    틸코 공식 샘플(Tilkoblet/C# UnitTest/kr/go/hometax/*_간편인증용.cs)과
+ *    tilko.net API STATUS 목록 모두
+ *      /api/v1.0/hometaxsimpleauth/simpleauthrequest   (간편인증 요청)
+ *      /api/v1.0/hometaxsimpleauth/logincheck          (완료여부 확인)
+ *      /api/v1.0/hometaxsimpleauth/mybusinessregistrations2 (내 사업자등록정보)
+ *      /api/v1.0/hometaxsimpleauth/{uternaat32,uternaaz110/...,uteetbda01/...,utecrcb01x}
+ *    를 한 가족으로 묶는다. v2.0 세션 토큰을 v1.0 데이터 API 에 넣으면
+ *    "간편인증 로그인 요청이 실패했습니다. ()" —사유가 비어 있는 오류— 가 돌아온다.
+ *    (v2.0 으로 발급한 토큰은 v2.0 LoginCheck/MyBusinessRegistrations2/UTERNAAT32 에서만 통한다.)
+ *  - v1.0 은 인증 필드를 최상위 평면으로 받는다. v2.0 LoginCheck 만 "Auth" 로 감싼다.
  *  - Every v1.0 data endpoint needs `BusinessNumber` (사업자등록번호) **AES 암호화**.
  *          Missing it => "값은 null일 수 없습니다. 매개 변수 이름: s"; plain text =>
  *          "Base-64 문자 배열 또는 문자열의 길이가 잘못되었습니다."
@@ -23,15 +29,19 @@
  *  - UTERNAAZ110/{JongHabSoDeugSe,BuGaGaChiSe}/NapBu and UTERNAAZ111/WonCheonSe/NapBu
  *          accept Year/Quarter/dates or none at all — BusinessNumber is the only required one.
  *          (UTERNAAZ110/WonCheonSe/NapBu does not exist: 404.)
+ *  - logincheck / mybusinessregistrations2 / mybizinfo 는 **미승인 세션이면 HTTP 500**
+ *    ("An error has occurred.") 만 돌려주고 사유를 주지 않는다. 승인 전에는 이 500 과
+ *    '아직 승인 안 됨' 을 구분할 수 없으므로, check 는 이들을 "확인 불가"로 보고
+ *    사업자번호가 필요 없는 첫 데이터 호출(신고도움)로 인증 여부를 최종 확인한다.
  *  - ATESFZAA001R04/MyeongSeSeo/List is not exposed on this plan (404) — optional job.
  *
- *  Runtime rules learned from the 2026-12-07 live run (point log on tilko.net):
- *  - Tilko bills per call, so a burst of 17 parallel data calls on one simple-auth
- *    session both collides on Tilko's side and burns points for failures. The public
- *    key is now fetched once per request, AES/RSA material is reused, and data jobs run
- *    in small sequential batches with a retry for transient failures.
- *  - Failures are no longer collapsed into "모두 실패" — each call's Status/ErrorCode/
- *    Message is returned in data.diagnostics and surfaced on the page.
+ *  Runtime rules (2026-12-07/08 live runs, tilko.net point log):
+ *  - Cloudflare Workers 는 한 요청에 동시 연결 6개까지만 연다. 17개를 Promise.all 로
+ *    쏘면 대부분이 틸코에 닿기 전에 죽는다(12-07 실행: 18건 중 8건만 도달).
+ *    → 동시 3개 배치 + 일시 오류 1회 재시도.
+ *  - 실패 호출도 과금되는 경로가 있어(로그에 50P 차감 확인), 인증 오류가 반복되면
+ *    남은 호출을 중단한다.
+ *  - 실패는 더 이상 "모두 실패"로 뭉개지 않고 data.diagnostics 로 그대로 내려준다.
  *
  * Required Worker Secret
  *  - TILKO_API_KEY : Tilko API Key
@@ -39,7 +49,7 @@
 
 const TILKO_BASE = "https://api.tilko.net";
 const YEARS_BACK = 5;
-const WORKER_VERSION = "2026-12-08.3";
+const WORKER_VERSION = "2026-12-08.4";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -254,6 +264,50 @@ async function sendTilko(session, path, payload) {
   }
 }
 
+/** 인증 응답에서 Token/CxId/TxId/ReqTxId 를 대소문자 무관하게 꺼낸다 */
+function normalizeAuth(node, depth = 0) {
+  if (!node || typeof node !== "object" || depth > 3) return null;
+  const lower = {};
+  for (const [k, v] of Object.entries(node)) lower[k.toLowerCase()] = v;
+  const pick = (...names) => {
+    for (const n of names) {
+      const v = lower[n.toLowerCase()];
+      if (typeof v === "string" && v) return v;
+    }
+    return null;
+  };
+  const token = pick("Token", "authToken");
+  if (token) {
+    return {
+      Token: token,
+      CxId: pick("CxId"),
+      TxId: pick("TxId"),
+      ReqTxId: pick("ReqTxId"),
+      PrivateAuthType: pick("PrivateAuthType"),
+      AuthUrl: pick("AuthUrl", "Url"),
+      raw: undefined
+    };
+  }
+  for (const v of Object.values(node)) {
+    const found = normalizeAuth(v, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** 홈택스 응답 하나를 ok / pending(미승인·미인증) / error / unknown 으로 분류 */
+function classifyAuthRes(res) {
+  if (!res) return "unknown";
+  const msg = String(res.TargetMessage || res.Message || "");
+  if (res.Status === "OK") {
+    if (res.Result === false || res.Result === "false") return "pending";
+    return "ok";
+  }
+  if (/인증이 완료되지|인증을 진행할 수 없습니다|로그인 요청이 실패|토큰 검증 실패|세션이 만료|인증을 완료/.test(msg)) return "pending";
+  if (res.Status === "Error" && res._http === 200) return "error";
+  return "unknown";
+}
+
 const digits = (v) => String(v || "").replace(/[^0-9]/g, "");
 
 /** 개인 인증 필드 (v1.0 은 최상위 평면, v2.0 LoginCheck 는 Auth 객체 안) */
@@ -405,19 +459,9 @@ function emptyYear(n) {
   return { year: n, sales: 0, purchases: 0, salesCount: 0, purchaseCount: 0, cashSales: 0, cashPurchase: 0 };
 }
 
-async function collectHometax(session, body, bizNo) {
-  const nowYear = new Date().getFullYear();
-  const years = [];
-  for (let i = 0; i < YEARS_BACK; i++) years.push(nowYear - i);
-
-  if (!bizNo) {
-    return { ok: false, message: "조회할 사업자등록번호가 없습니다.", years: [], documents: [], notes: [], diagnostics: [] };
-  }
-
-  const bizEnc = { BusinessNumber: bizNo };
+/** 홈택스 수집 잡 목록 (우선순위 순서) */
+function buildHometaxJobs(nowYear, years) {
   const base = "/api/v1.0/hometaxsimpleauth";
-
-  // 우선순위 순서: 신고도움 → 납부서 3종 → 최근 연도부터 매출/매입 → 현금영수증 → (선택) 지급명세서
   const jobs = [
     { key: "help", label: "종합소득세 신고도움", path: `${base}/uternaat32`, plain: { Year: String(nowYear - 1) } },
     { key: "napbuIncome", label: "종합소득세 납부서", path: `${base}/uternaaz110/jonghabsodeugse/napbu` },
@@ -431,8 +475,183 @@ async function collectHometax(session, body, bizNo) {
   jobs.push({ key: "cashSales", label: "현금영수증 매출", path: `${base}/utecrcb013` });
   jobs.push({ key: "cashPurchase", label: "현금영수증 매입", path: `${base}/utecrcb005` });
   jobs.push({ key: "payroll", label: "지급명세서 제출내역", path: `${base}/atesfzaa001r04/myeongseseo/list`, optional: true });
+  return jobs;
+}
 
-  const results = await runHometaxJobs(session, body, bizEnc, jobs);
+/** 잡 하나 실행 (재시도 포함). 결과: { job, res, attempts, sampleKeys } */
+async function runSingleJob(session, body, bizEnc, job) {
+  let payload;
+  try {
+    payload = await flatAuthPayload(session, body, job.plain, bizEnc);
+  } catch (e) {
+    return { job, res: { Status: "ERROR", Message: e.message }, attempts: 0 };
+  }
+  let res = null;
+  let attempts = 0;
+  for (let i = 1; i <= 2; i++) {
+    attempts = i;
+    try {
+      res = await sendTilko(session, job.path, payload);
+    } catch (e) {
+      res = { Status: "ERROR", Message: `네트워크 오류: ${e.message}` };
+    }
+    if (res.Status === "OK") break;
+    if (i === 2 || !isRetryable(res)) break;
+    await sleep(500 + Math.floor(Math.random() * 400));
+  }
+  let sampleKeys = null;
+  if (res?.Status === "OK") {
+    const rows = findArray(res);
+    if (rows && rows.length && rows[0] && typeof rows[0] === "object") sampleKeys = Object.keys(rows[0]).slice(0, 12);
+  }
+  return { job, res, attempts, sampleKeys };
+}
+
+/**
+ * 17개 호출을 한꺼번에 Promise.all 로 보내면 Cloudflare 동시 연결(6개)에 걸려
+ * 대부분이 틸코에 닿지도 못하고 죽는다. 작은 배치(기본 3개)로 나눠 순차 실행하고,
+ * 인증 오류가 반복되면 남은 호출을 건너뛴다(실패 호출도 과금되는 경로가 있음).
+ */
+async function runHometaxJobs(session, body, bizEnc, jobs, prefetched = {}, concurrency = 3) {
+  const results = new Array(jobs.length);
+  let cursor = 0;
+  let authErrors = 0;
+  let aborted = false;
+
+  const runOne = async (job) => {
+    const r = await runSingleJob(session, body, bizEnc, job);
+    const msg = String(r.res?.Message || r.res?.TargetMessage || "");
+    if (r.res?.Status !== "OK" && /토큰 검증 실패|인증이 완료되지|인증을 진행할 수 없습니다|로그인 요청이 실패|세션이 만료/.test(msg)) {
+      authErrors += 1;
+      if (authErrors >= 3) aborted = true;
+    } else if (r.res?.Status === "OK") {
+      authErrors = 0;
+    }
+    return r;
+  };
+
+  const workers = Array.from({ length: Math.max(1, Math.min(concurrency, jobs.length)) }, async () => {
+    for (;;) {
+      const idx = cursor++;
+      if (idx >= jobs.length) return;
+      const job = jobs[idx];
+      if (prefetched[job.key]) {
+        results[idx] = prefetched[job.key];
+        continue;
+      }
+      if (aborted) {
+        results[idx] = {
+          job,
+          res: { Status: "SKIPPED", Message: "간편인증 오류가 반복되어 나머지 조회를 생략했습니다(포인트 보호)." },
+          attempts: 0,
+          skipped: true
+        };
+        continue;
+      }
+      results[idx] = await runOne(job);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+/** 사업자번호가 필요 없는 첫 호출(신고도움)로 인증 상태를 최종 확인 */
+async function probeHometaxAuth(session, body, nowYear) {
+  const job = {
+    key: "help",
+    label: "종합소득세 신고도움",
+    path: "/api/v1.0/hometaxsimpleauth/uternaat32",
+    plain: { Year: String(nowYear - 1) }
+  };
+  return runSingleJob(session, body, {}, job);
+}
+
+/** 메시지에서 HTML 태그·줄바꿈을 걷어내고 길이를 줄인다 */
+function cleanMessage(msg) {
+  if (!msg) return null;
+  return String(msg)
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+/** 재시도할 만한 일시 오류인지 (인증·파라미터 오류는 재시도하지 않는다) */
+function isRetryable(res) {
+  if (!res) return true;
+  const code = Number(res.ErrorCode || 0);
+  if (res._http && res._http >= 500) return true;
+  if (res._http === 429) return true;
+  const msg = String(res.TargetMessage || res.Message || "");
+  if (/토큰 검증 실패|인증이 완료되지|인증을 진행할 수 없습니다|로그인 요청이 실패|매개 변수 이름|8801026|예기치 않은 오류/.test(msg)) return false;
+  if (code === 8801026 || code === 8801009) return false;
+  return /일시적|잠시|시간 ?초과|timeout|과부하|부하|다시 시도|잠시 후/.test(msg);
+}
+
+/** 실패 사유를 화면 문구로 정리 */
+function buildHometaxNotes(diagnostics, { nowYear }) {
+  const notes = [];
+  const hard = diagnostics.filter((d) => !d.ok && !d.optional && !d.skipped);
+  const skipped = diagnostics.filter((d) => d.skipped);
+
+  if (hard.length) {
+    const authFail = hard.filter((d) => /토큰 검증 실패|인증이 완료되지|인증을 진행할 수 없습니다|로그인 요청이 실패|세션이 만료/.test(String(d.message || "")));
+    if (authFail.length === hard.length && authFail.length > 0) {
+      notes.push("홈택스 간편인증 로그인이 되지 않아 자료를 가져오지 못했습니다. 인증을 다시 요청한 뒤 스마트폰 승인 후 조회해 주세요.");
+    } else {
+      notes.push(`자료 ${hard.length}건을 가져오지 못했습니다. 아래 '조회 진단'에서 API별 사유를 확인할 수 있습니다.`);
+    }
+    const groups = new Map();
+    for (const d of hard) {
+      const key = `${d.errorCode || ""}|${d.message || "사유 미상"}`;
+      const g = groups.get(key) || { count: 0, code: d.errorCode, message: d.message, labels: [] };
+      g.count += 1;
+      if (g.labels.length < 3) g.labels.push(d.label);
+      groups.set(key, g);
+    }
+    [...groups.values()]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 2)
+      .forEach((g) => {
+        const tail = g.count > g.labels.length ? ` 외 ${g.count - g.labels.length}건` : "";
+        notes.push(`${g.labels.join(", ")}${tail} → ${g.message || "사유 미상"}${g.code ? ` (코드 ${g.code})` : ""}`);
+      });
+  } else if (diagnostics.some((d) => d.ok)) {
+    const empty = diagnostics.filter((d) => d.ok && (d.key === "sales" || d.key === "purchase") && !d.keys?.length);
+    if (empty.length) notes.push(`${empty.length}개 연도의 전자세금계산서 내역이 없습니다(미발급·거래 없음).`);
+  }
+
+  const payroll = diagnostics.find((d) => d.key === "payroll");
+  if (payroll && !payroll.ok && !payroll.skipped) {
+    if (payroll.http === 404) notes.push("지급명세서 제출내역 API는 이 계정에서 열려 있지 않습니다(HTTP 404). 필요하면 틸코 고객센터(1670-2822)에 문의하세요.");
+    else if (payroll.message) notes.push("지급명세서 제출내역 조회 실패: " + payroll.message);
+  }
+
+  if (skipped.length) {
+    notes.push(`간편인증 오류가 반복되어 남은 조회 ${skipped.length}건은 실행하지 않았습니다(포인트 소모 방지).`);
+  }
+
+  if (!notes.length && !diagnostics.some((d) => d.ok)) {
+    notes.push(`${nowYear}년 기준 자료를 받았지만 표시할 금액이 없습니다.`);
+  }
+  return notes;
+}
+
+async function collectHometax(session, body, bizNo, opts = {}) {
+  const nowYear = new Date().getFullYear();
+  const years = [];
+  for (let i = 0; i < YEARS_BACK; i++) years.push(nowYear - i);
+
+  if (!bizNo) {
+    return { ok: false, message: "조회할 사업자등록번호가 없습니다.", years: [], documents: [], notes: [], diagnostics: [] };
+  }
+
+  const bizEnc = { BusinessNumber: bizNo };
+  const jobs = buildHometaxJobs(nowYear, years);
+  const prefetched = opts.prefetched || {};
+
+  const results = await runHometaxJobs(session, body, bizEnc, jobs, prefetched);
 
   const byKey = {};
   for (const r of results) {
@@ -532,149 +751,6 @@ async function collectHometax(session, body, bizNo) {
     diagnostics,
     notes
   };
-}
-
-/** 메시지에서 HTML 태그·줄바꿈을 걷어내고 길이를 줄인다 */
-function cleanMessage(msg) {
-  if (!msg) return null;
-  return String(msg)
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 300);
-}
-
-/** 재시도할 만한 일시 오류인지 (인증·파라미터 오류는 재시도하지 않는다) */
-function isRetryable(res) {
-  if (!res) return true;
-  const code = Number(res.ErrorCode || 0);
-  if (res._http && res._http >= 500) return true;
-  if (res._http === 429) return true;
-  const msg = String(res.TargetMessage || res.Message || "");
-  if (/토큰 검증 실패|인증|매개 변수 이름|8801026|예기치 않은 오류/.test(msg)) return false;
-  if (code === 8801026 || code === 8801009) return false;
-  return /일시적|잠시|시간 ?초과|timeout|과부하|부하|다시 시도|잠시 후/.test(msg);
-}
-
-/** 실패 사유를 화면 문구로 정리 */
-function buildHometaxNotes(diagnostics, { nowYear }) {
-  const notes = [];
-  const hard = diagnostics.filter((d) => !d.ok && !d.optional && !d.skipped);
-  const soft = diagnostics.filter((d) => !d.ok && d.optional && !d.skipped);
-  const skipped = diagnostics.filter((d) => d.skipped);
-
-  if (hard.length) {
-    const required = diagnostics.filter((d) => !d.optional);
-    const authFail = hard.filter((d) => /토큰 검증 실패|인증이 완료되지|세션이 만료/.test(String(d.message || "")));
-    if (authFail.length === hard.length && authFail.length > 0) {
-      notes.push("홈택스 간편인증 세션이 만료되어 자료를 가져오지 못했습니다. 인증을 다시 요청한 뒤 조회해 주세요.");
-    } else {
-      notes.push(`자료 ${hard.length}건을 가져오지 못했습니다. 아래 '조회 진단'에서 API별 사유를 확인할 수 있습니다.`);
-    }
-    // 같은 사유끼리 묶어 대표 메시지 1~2개만 노출
-    const groups = new Map();
-    for (const d of hard) {
-      const key = `${d.errorCode || ""}|${d.message || "사유 미상"}`;
-      const g = groups.get(key) || { count: 0, code: d.errorCode, message: d.message, labels: [] };
-      g.count += 1;
-      if (g.labels.length < 3) g.labels.push(d.label);
-      groups.set(key, g);
-    }
-    [...groups.values()]
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 2)
-      .forEach((g) => {
-        const tail = g.count > g.labels.length ? ` 외 ${g.count - g.labels.length}건` : "";
-        notes.push(`${g.labels.join(", ")}${tail} → ${g.message || "사유 미상"}${g.code ? ` (코드 ${g.code})` : ""}`);
-      });
-  } else if (diagnostics.some((d) => d.ok)) {
-    const empty = diagnostics.filter((d) => d.ok && (d.key === "sales" || d.key === "purchase") && !d.keys?.length);
-    if (empty.length) {
-      notes.push(`${empty.length}개 연도의 전자세금계산서 내역이 없습니다(미발급·거래 없음).`);
-    }
-  }
-
-  const payroll = diagnostics.find((d) => d.key === "payroll");
-  if (payroll && !payroll.ok && !payroll.skipped) {
-    if (payroll.http === 404) notes.push("지급명세서 제출내역 API는 이 계정에서 열려 있지 않습니다(HTTP 404). 필요하면 틸코 고객센터(1670-2822)에 문의하세요.");
-    else if (payroll.message) notes.push("지급명세서 제출내역 조회 실패: " + payroll.message);
-  }
-
-  if (skipped.length) {
-    notes.push(`간편인증 오류가 반복되어 남은 조회 ${skipped.length}건은 실행하지 않았습니다(포인트 소모 방지).`);
-  }
-
-  if (!notes.length && !diagnostics.some((d) => d.ok)) {
-    notes.push(`${nowYear}년 기준 자료를 모두 받았지만 표시할 금액이 없습니다.`);
-  }
-  return notes;
-}
-
-/**
- * 17개 호출을 한꺼번에 Promise.all 로 보내면 틸코 쪽 간편인증 세션이 충돌하고
- * Cloudflare 동시 연결(6개)에도 걸린다. 작은 배치(기본 3개)로 나눠 순차 실행하고,
- * 일시 오류만 1회 재시도한다.
- */
-async function runHometaxJobs(session, body, bizEnc, jobs, concurrency = 3) {
-  const results = new Array(jobs.length);
-  let cursor = 0;
-  let authErrors = 0; // 연속 인증 실패 횟수 (틸코는 실패 호출도 과금하므로 조기 중단)
-  let aborted = false;
-
-  const runOne = async (job) => {
-    let payload;
-    try {
-      payload = await flatAuthPayload(session, body, job.plain, bizEnc);
-    } catch (e) {
-      return { job, res: { Status: "ERROR", Message: e.message }, attempts: 0 };
-    }
-    let res = null;
-    let attempts = 0;
-    for (let i = 1; i <= 2; i++) {
-      attempts = i;
-      try {
-        res = await sendTilko(session, job.path, payload);
-      } catch (e) {
-        res = { Status: "ERROR", Message: `네트워크 오류: ${e.message}` };
-      }
-      if (res.Status === "OK") break;
-      if (i === 2 || !isRetryable(res)) break;
-      await sleep(500 + Math.floor(Math.random() * 400));
-    }
-    if (res?.Status !== "OK" && /토큰 검증 실패|인증이 완료되지|세션이 만료/.test(String(res?.Message || res?.TargetMessage || ""))) {
-      authErrors += 1;
-      if (authErrors >= 3) aborted = true;
-    } else if (res?.Status === "OK") {
-      authErrors = 0;
-    }
-    let sampleKeys = null;
-    if (res?.Status === "OK") {
-      const rows = findArray(res);
-      if (rows && rows.length && rows[0] && typeof rows[0] === "object") sampleKeys = Object.keys(rows[0]).slice(0, 12);
-    }
-    return { job, res, attempts, sampleKeys };
-  };
-
-  const workers = Array.from({ length: Math.max(1, Math.min(concurrency, jobs.length)) }, async () => {
-    for (;;) {
-      const idx = cursor++;
-      if (idx >= jobs.length) return;
-      const job = jobs[idx];
-      if (aborted) {
-        results[idx] = {
-          job,
-          res: { Status: "SKIPPED", Message: "간편인증 실패가 반복되어 나머지 조회를 생략했습니다(포인트 보호)." },
-          attempts: 0,
-          skipped: true
-        };
-        continue;
-      }
-      results[idx] = await runOne(job);
-    }
-  });
-  await Promise.all(workers);
-  return results;
 }
 
 /* ------------------------------------------------------------------ */
@@ -820,7 +896,7 @@ export default {
         ok: true,
         tilko_configured: Boolean(env.TILKO_API_KEY),
         version: WORKER_VERSION,
-        features: { shared_session: true, batch_concurrency: 3, diagnostics: true, skip_biz_list: true }
+        features: { flow: "v1.0", shared_session: true, batch_concurrency: 3, diagnostics: true, skip_biz_list: true, auth_probe_fallback: true }
       });
     }
 
@@ -829,9 +905,10 @@ export default {
       if (!env.TILKO_API_KEY) return json({ ok: false, code: "MISSING_API_KEY", message: "TILKO_API_KEY가 설정되지 않았습니다." }, 503);
       try {
         const body = await request.json();
+        // v1.0 계열이 정본 (v1.0 으로 발급한 세션만 v1.0 데이터 API 가 받아 준다)
         const result = await callTilko(
           env.TILKO_API_KEY,
-          "/api/v2.0/HometaxSimpleAuth/SimpleAuthRequest",
+          "/api/v1.0/hometaxsimpleauth/simpleauthrequest",
           async (aesKey) => ({
             PrivateAuthType: String(body.authType ?? "0"),
             ...(await encryptFields(
@@ -840,13 +917,13 @@ export default {
             ))
           })
         );
+        const auth = normalizeAuth(result.ResultData || result.Result || null);
         return json({
-          ok: result.Status === "OK" && Boolean(result.ResultData),
+          ok: result.Status === "OK" && Boolean(auth && auth.Token),
           status: result.Status,
           errorCode: result.ErrorCode,
-          message: result.Message,
-          targetMessage: result.TargetMessage,
-          auth: result.ResultData || null
+          message: cleanMessage(result.TargetMessage || result.Message),
+          auth
         });
       } catch (err) {
         return json({ ok: false, message: err.message }, 500);
@@ -860,41 +937,26 @@ export default {
         const body = await request.json();
 
         // 요청 전체에서 공개키/AES 키를 1회만 준비해 모든 호출이 재사용한다.
-        let session = await createTilkoSession(env.TILKO_API_KEY);
-        let authOnly = await flatAuthPayload(session, body);
-        let checkRes = await sendTilko(session, "/api/v2.0/HometaxSimpleAuth/LoginCheck", { Auth: authOnly });
-
-        // 캐시된 공개키가 오래되어 복호화가 깨지는 경우를 대비해 한 번만 새 세션으로 재시도
-        if (checkRes.Status !== "OK" || checkRes.Result !== true) {
-          const retryableKey = checkRes._http !== 200 || /8801026|7701001|Base-64|복호화/.test(String(checkRes.Message || ""));
-          if (retryableKey) {
-            _pubKeyCache = { key: null, apiKey: null, at: 0 };
-            session = await createTilkoSession(env.TILKO_API_KEY);
-            authOnly = await flatAuthPayload(session, body);
-            checkRes = await sendTilko(session, "/api/v2.0/HometaxSimpleAuth/LoginCheck", { Auth: authOnly });
-          }
-        }
-
-        if (checkRes.Status !== "OK" || checkRes.Result !== true) {
-          return json({
-            ok: false,
-            authenticated: false,
-            status: checkRes.Status,
-            errorCode: checkRes.ErrorCode,
-            message:
-              cleanMessage(checkRes.TargetMessage || checkRes.Message) ||
-              "아직 인증이 완료되지 않았습니다. 모바일 앱에서 인증을 완료한 뒤 다시 눌러 주세요."
-          });
-        }
-
-        // 사업장 목록은 1회만 조회한다. 다른 사업장으로 다시 조회할 때는
-        // 프론트가 이미 받은 목록을 bizMeta 로 보내 200P 조회를 아끼고 엉뚱한
-        // 사업자번호가 선택되지 않게 한다.
+        const session = await createTilkoSession(env.TILKO_API_KEY);
         const wanted = digits(body.bizNo);
-        let bizSummary;
+
+        // 1) 완료여부 확인 (v1.0, 20P). 미승인 세션이면 HTTP 500 만 오고 사유가 없어
+        //    "확인 불가"로 두고 다음 단계에서 판정한다.
+        let authState = "unknown";
+        let authMessage = null;
+        {
+          const checkRes = await sendTilko(session, "/api/v1.0/hometaxsimpleauth/logincheck", await flatAuthPayload(session, body));
+          const cls = classifyAuthRes(checkRes);
+          authMessage = cleanMessage(checkRes.TargetMessage || checkRes.Message);
+          if (cls === "ok") authState = "ok";
+          else if (cls === "pending") authState = "pending";
+        }
+
+        // 2) 사업장 목록 (v1.0, 200P) — 인증 확인을 겸한다. 다른 사업장 재조회는
+        //    프론트가 들고 있는 bizMeta 로 대체해 200P 를 아낀다.
+        let bizSummary = { allBiz: [], bizCount: 0 };
         let bizStatus = null;
         let bizMessage = null;
-
         if (body.skipBizList && wanted && Array.isArray(body.bizMeta) && body.bizMeta.length) {
           bizSummary = {
             bizName: body.bizMeta[0].bizName || null,
@@ -906,21 +968,75 @@ export default {
           };
           bizStatus = "CACHED";
         } else {
-          const bizRes = await sendTilko(session, "/api/v2.0/HometaxSimpleAuth/MyBusinessRegistrations2", { Auth: authOnly });
-          bizSummary = summarizeBiz(bizRes);
+          const bizRes = await sendTilko(session, "/api/v1.0/hometaxsimpleauth/mybusinessregistrations2", await flatAuthPayload(session, body));
+          const cls = classifyAuthRes(bizRes);
           bizStatus = bizRes?.Status || null;
           bizMessage = cleanMessage(bizRes?.TargetMessage || bizRes?.Message);
+          if (cls === "ok") {
+            bizSummary = summarizeBiz(bizRes);
+            authState = "ok";
+          } else if (cls === "pending") {
+            authState = "pending";
+            authMessage = bizMessage || authMessage;
+          }
         }
 
+        if (authState === "pending") {
+          return json({
+            ok: false,
+            authenticated: false,
+            status: "Error",
+            errorCode: null,
+            message: authMessage || "아직 인증이 완료되지 않았습니다. 스마트폰에서 승인한 뒤 다시 눌러 주세요."
+          });
+        }
+
+        // 3) 사업자번호는 요청값 → 홈택스 사업장 목록 순으로 고른다.
         const selected =
           (bizSummary.allBiz || []).find((b) => digits(b.bizNo) === wanted) ||
           (bizSummary.allBiz || []).find((b) => digits(b.bizNo)) ||
           null;
-        const bizNo = selected ? digits(selected.bizNo) : "";
+        const bizNo = wanted || (selected ? digits(selected.bizNo) : "");
 
-        const collected = bizNo
-          ? await collectHometax(session, body, bizNo)
-          : { ok: false, message: "홈택스에 등록된 사업장이 없습니다.", years: [], cash: {}, taxDocs: {}, taxPaidTotal: 0, help: null, payroll: {}, notes: [], diagnostics: [] };
+        // 4) 인증 여부가 아직 확정되지 않았으면(logincheck/mybiz 가 500) 사업자번호가
+        //    필요 없는 첫 호출(신고도움)로 확인하고, 그 결과를 재사용한다.
+        let prefetched = {};
+        if (authState !== "ok") {
+          const probe = await probeHometaxAuth(session, body, new Date().getFullYear());
+          if (probe.res?.Status !== "OK") {
+            return json({
+              ok: false,
+              authenticated: false,
+              status: probe.res?.Status || null,
+              errorCode: probe.res?.ErrorCode ?? null,
+              message:
+                cleanMessage(probe.res?.TargetMessage || probe.res?.Message) ||
+                "아직 홈택스 간편인증이 완료되지 않았습니다. 스마트폰에서 승인한 뒤 다시 눌러 주세요.",
+              diagnostics: [
+                {
+                  label: probe.job.label,
+                  path: probe.job.path,
+                  status: probe.res?.Status || null,
+                  errorCode: probe.res?.ErrorCode ?? null,
+                  message: cleanMessage(probe.res?.TargetMessage || probe.res?.Message),
+                  http: probe.res?._http ?? null
+                }
+              ]
+            });
+          }
+          prefetched = { help: probe };
+          authState = "ok";
+        }
+
+        if (!bizNo) {
+          return json({
+            ok: false,
+            authenticated: true,
+            message: "홈택스 사업장 목록을 자동으로 가져오지 못했습니다. 사업자등록번호를 직접 입력하고 다시 조회해 주세요."
+          });
+        }
+
+        const collected = await collectHometax(session, body, bizNo, { prefetched });
 
         const employeesInput = Number(body.employees || 0);
         const youthInput = Number(body.youthEmployees || 0);
