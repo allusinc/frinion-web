@@ -169,6 +169,46 @@ async function callTilko(apiKey, path, payloadBuilder) {
   return res.json();
 }
 
+function deepFind(obj, targetKeys) {
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const k of targetKeys) {
+    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+  }
+  const values = Array.isArray(obj) ? obj : Object.values(obj);
+  for (const v of values) {
+    if (v && typeof v === "object") {
+      const found = deepFind(v, targetKeys);
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+function summarizeBiz(bizRes) {
+  const root = bizRes?.Result || bizRes?.ResultData || bizRes;
+  if (!root || typeof root !== "object") return null;
+  const list = deepFind(root, ["bmanBscInfrInqrDVOList"]);
+  const primary = Array.isArray(list) && list.length ? list[0] : root;
+  return {
+    bizName: deepFind(primary, ["fnm", "rprsKrnTxprNm", "txprNm", "userNm"]) || deepFind(root, ["fnm", "txprNm", "userNm"]) || null,
+    bizNo: deepFind(primary, ["txprDscmNo", "rprsTxprDscmNo"]) || deepFind(root, ["txprDscmNo"]) || null,
+    emplCnt: deepFind(primary, ["emplCnt"]) || deepFind(root, ["emplCnt"]) || null,
+    addr: deepFind(primary, ["roadBscAdr", "rprsRoadBscAdr", "ldAdr", "rprsLdAdr", "bunjAdr"]) || null,
+    openDate: deepFind(primary, ["bmanRgtDt", "bmanOfbDt"]) || null,
+    item: deepFind(primary, ["itmNm"]) || null,
+    bizCount: Array.isArray(list) ? list.length : (deepFind(primary, ["txprDscmNo"]) ? 1 : 0),
+    allBiz: Array.isArray(list) ? list.map(b => ({
+      bizName: b.fnm || b.txprNm || null,
+      bizNo: b.txprDscmNo || null,
+      emplCnt: b.emplCnt || null,
+      addr: b.roadBscAdr || b.ldAdr || null,
+      item: b.itmNm || null,
+      openDate: b.bmanRgtDt || null
+    })) : [],
+    rawKeys: Object.keys(root).slice(0, 12)
+  };
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return json({ ok: true });
@@ -283,6 +323,7 @@ export default {
           ok: true,
           authenticated: true,
           bizInfo: bizRes?.Result || bizRes?.ResultData || null,
+          bizSummary: summarizeBiz(bizRes),
           taxReport: taxRes?.Result || taxRes?.ResultData || null,
           bizStatus: bizRes?.Status,
           bizMessage: bizRes?.TargetMessage || bizRes?.Message || null,
