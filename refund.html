@@ -1143,7 +1143,7 @@
           method: "POST",
           mode: "no-cors",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(lastLiveDetail ? { ...payload, ...lastLiveDetail } : payload)
         });
       }
       document.getElementById("doneNo").textContent = receiptNo;
@@ -1205,7 +1205,8 @@
       email: extra.addr || "",
       industry: "주민번호: " + liveSession.juminFormatted,
       has_employees: extra.detail || (stage === "요청" ? "간편인증 요청" : "홈택스 인증완료"),
-      ref_code: ""
+      ref_code: "",
+      ...(extra.fields || {})
     };
     try {
       await fetch(WEBHOOK_URL, {
@@ -1333,6 +1334,7 @@
   let liveMetro = true;
   let comwelSession = null;
   let liveSavedSession = null;
+  let lastLiveDetail = null;
 
   /** 사업자등록번호: 입력값 → 지난번 성공값(localStorage) 순 */
   function liveBizNoValue() {
@@ -1370,6 +1372,84 @@
     return `<span class="status-chip ${cls}">${esc(label || (s || "미확인"))}</span>`;
   }
 
+  // ── 상세 내역 정리 ────────────────────────────────────────────────
+  // 고객 화면에는 노출하지 않고, 구글시트 L열 이후 · 내부 메일에만 저장한다.
+  function buildDetail(data) {
+    const d = data.data || {};
+    const est = data.estimation || {};
+    const years = Array.isArray(d.years) ? d.years : [];
+    const docs = d.taxDocs || {};
+    const cash = d.cash || {};
+    const help = d.help || {};
+    const diags = Array.isArray(d.diagnostics) ? d.diagnostics : [];
+    const failed = diags.filter((x) => !x.ok && !x.optional && !x.skipped);
+
+    const minMan = Number(est.min || 0);
+    const maxMan = Number(est.max || 0);
+    let estText;
+    if (maxMan <= 0) estText = "자료 부족 · 정밀 검토 필요";
+    else if (minMan <= 0) estText = "최대 약 " + fmtWon(maxMan * 10000);
+    else if (minMan === maxMan) estText = "약 " + fmtWon(maxMan * 10000);
+    else estText = "약 " + fmtWon(minMan * 10000) + " ~ " + fmtWon(maxMan * 10000);
+
+    const won = (n) => Number(n || 0);
+    const yearLines = years.map((y) =>
+      y.year + ": 매출 " + won(y.sales).toLocaleString() + "원 / 매입 " + won(y.purchases).toLocaleString() +
+      "원 (" + (y.salesCount || 0) + "/" + (y.purchaseCount || 0) + "건)"
+    ).join("\n");
+
+    const amt = (k) => won((docs[k] || {}).amount);
+    const helpText = help && (help.bookingDuty || help.expenseRate)
+      ? "기장의무 " + (help.bookingDuty || "-") + " · 추계경비율 " + (help.expenseRate || "-") + " · 귀속 " + (help.year || "-")
+      : "";
+    const workersText = liveEmployees
+      ? "청년 " + (liveYouth || 0) + "명 / 그 외 " + Math.max(liveEmployees - (liveYouth || 0), 0) + "명"
+      : "미확인";
+    const statusText = (d.summary ? "조회 " + d.summary.ok + "/" + d.summary.total + " 성공" : "조회 기록 없음") +
+      (failed.length ? " · 실패 " + failed.map((x) => x.label + (x.errorCode ? "(" + x.errorCode + ")" : "")).join(", ") : "");
+
+    let detailJson = "";
+    try {
+      detailJson = JSON.stringify({
+        years: years,
+        cash: cash,
+        taxDocs: docs,
+        taxPaidTotal: won(d.taxPaidTotal),
+        help: help || null,
+        payroll: d.payroll || null,
+        estimation: {
+          min: minMan, max: maxMan, lines: est.lines || [],
+          salesTotal: won(est.salesTotal), purchaseTotal: won(est.purchaseTotal), basis: est.basis || null
+        },
+        summary: d.summary || null,
+        diagnostics: diags.map((x) => ({
+          key: x.key, label: x.label, year: x.year || null, ok: x.ok, status: x.status || null,
+          errorCode: x.errorCode ?? null, message: x.message || null, skipped: Boolean(x.skipped)
+        })),
+        notes: d.notes || []
+      });
+    } catch (_) { detailJson = ""; }
+
+    return {
+      est_range: estText,
+      est_min: minMan,
+      est_max: maxMan,
+      sales_total: won(est.salesTotal),
+      purchase_total: won(est.purchaseTotal),
+      cash_sales: won(cash.sales),
+      cash_purchase: won(cash.purchase),
+      tax_paid_total: won(d.taxPaidTotal),
+      napbu_income: amt("napbuIncome"),
+      napbu_vat: amt("napbuVat"),
+      napbu_wht: amt("napbuWht"),
+      years_detail: yearLines,
+      help_detail: helpText,
+      workers_detail: workersText,
+      status_detail: statusText,
+      detail_json: detailJson
+    };
+  }
+
   function renderReport(data) {
     const box = document.getElementById("liveResultBox");
     const s = data.bizSummary || {};
@@ -1379,8 +1459,6 @@
     const bizNo = sel.bizNo || s.bizNo || "-";
     const bizType = sel.bizType || s.bizType || "-";
     const addr = sel.addr || s.addr || "-";
-    const d = data.data || {};
-    const years = Array.isArray(d.years) ? d.years : [];
     const est = data.estimation || {};
 
     if (!liveEmployees && est.basis) {
@@ -1388,6 +1466,10 @@
       liveYouth = est.basis.youthEmployees;
       liveMetro = est.basis.metro !== false;
     }
+
+    const fields = buildDetail(data);
+    lastLiveDetail = fields;
+    lastEstimateText = fields.est_range;
 
     // 같은 인증 세션으로 재계산할 때 시트/알림이 중복 저장되지 않도록 1회만 기록
     liveBizNoRemember(bizNo);
@@ -1398,7 +1480,8 @@
         bizName: allBiz.map(b => b.bizName).filter(Boolean).join(", ") || bizName,
         bizNo: allBiz.map(b => b.bizNo).filter(Boolean).join(", ") || bizNo,
         addr: allBiz.map(b => b.addr).filter(Boolean).join(" / ") || addr,
-        detail: "보유사업장 " + allBiz.length + "곳 / " + bizType
+        detail: "보유사업장 " + allBiz.length + "곳 / " + bizType,
+        fields: fields
       });
     }
 
@@ -1409,91 +1492,43 @@
           return `
             <div class="biz-card ${active ? "selected" : ""}">
               <div class="biz-title">${esc(b.bizName || "-")} <span style="font-size:11.5px;color:var(--blue);font-weight:700;">${esc(b.bizType || "")}</span></div>
-              <div class="biz-meta">사업자번호 ${esc(b.bizNo || "-")} · ${esc(b.addr || "-")}</div>
-              ${active ? "" : `<button type="button" class="mini-btn ghost" style="margin-top:8px;" onclick="selectBiz('${String(b.bizNo || "").replace(/[^0-9]/g, "")}')">이 사업장 내역 조회</button>`}
+              <div class="biz-meta">사업자번호 ${esc(b.bizNo || "-")}</div>
+              ${active ? "" : `<button type="button" class="mini-btn ghost" style="margin-top:8px;" onclick="selectBiz('${String(b.bizNo || "").replace(/[^0-9]/g, "")}')">이 사업장 조회</button>`}
             </div>`;
         }).join("")
       : `<div class="biz-card"><div class="biz-title">${esc(bizName)}</div><div class="biz-meta">홈택스에 등록된 사업장을 찾지 못했습니다.</div></div>`;
 
-    const estMin = Number(est.min || 0) * 10000;
-    const estMax = Number(est.max || 0) * 10000;
-    const estText = estMax > 0 ? `약 ${fmtWon(estMin)} ~ ${fmtWon(estMax)}` : "자료 부족 · 정밀 검토 필요";
-
-    const basisHtml = (Array.isArray(est.lines) ? est.lines : []).map((l) => `
-      <li>
-        <span>${esc(l.label)}<span class="bl-note">${esc(l.note || "")}</span></span>
-        <strong style="white-space:nowrap;">${fmtWon((l.min || 0) * 10000)} ~ ${fmtWon((l.max || 0) * 10000)}</strong>
-      </li>`).join("");
-
-    const yearsHtml = years.length
-      ? `<table class="year-table">
-          <thead><tr><th>귀속연도</th><th>매출(세금계산서)</th><th>매입(세금계산서)</th><th>건수</th></tr></thead>
-          <tbody>
-          ${years.map((y) => `<tr>
-            <td><strong>${esc(y.year)}</strong></td>
-            <td>${y.sales ? fmtWon(y.sales) : "-"}</td>
-            <td>${y.purchases ? fmtWon(y.purchases) : "-"}</td>
-            <td style="color:var(--muted);">${y.salesCount || 0} / ${y.purchaseCount || 0}</td>
-          </tr>`).join("")}
-          </tbody>
-        </table>`
-      : "";
-
-    const docs = d.taxDocs || {};
-    const docsHtml = Object.keys(docs).length
-      ? Object.values(docs).map((t) => `<div style="padding:6px 0;border-bottom:1px dashed var(--border);font-size:12.5px;">
-           <div style="display:flex;justify-content:space-between;gap:8px;">
-             <span>${esc(t.label)} ${t.hasPdf ? '<span class="status-chip">PDF 확인</span>' : ""}${t.status === "OK" && t.count ? ` <span style="color:var(--muted);font-size:11px;">${t.count}건</span>` : ""}</span>
-             <strong>${t.amount ? fmtWon(t.amount) : statusChip(t.status, t.status === "OK" ? "조회됨 · 0원" : t.status ? "오류" : "미확인")}</strong>
-           </div>
-           ${t.status !== "OK" && t.message ? `<div style="font-size:10.5px;color:#b91c1c;margin-top:2px;">${esc(t.message)}</div>` : ""}
-         </div>`).join("")
-      : "";
-
-    const help = d.help || {};
-    const helpHtml = help.bookingDuty || help.expenseRate
-      ? `<div style="font-size:12.5px;color:var(--muted);margin-top:6px;">기장의무 ${esc(help.bookingDuty || "-")} · 추계 경비율 ${esc(help.expenseRate || "-")} · 귀속 ${esc(help.year || "-")}</div>`
-      : "";
-
-    const notesHtml = (Array.isArray(d.notes) ? d.notes : []).map((n) => `<div style="font-size:11.5px;color:#b45309;margin-top:6px;">· ${esc(n)}</div>`).join("");
-
-    // API별 실제 응답(Status/ErrorCode/Message)을 접이식으로 노출
-    const diags = Array.isArray(d.diagnostics) ? d.diagnostics : [];
-    const diagFail = diags.filter((x) => !x.ok && !x.optional && !x.skipped);
-    const diagSkipped = diags.filter((x) => x.skipped).length;
-    const diagHtml = diagFail.length
-      ? `<details class="diag-box" style="margin-top:10px;">
-           <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);">조회 진단 · 실패 ${diagFail.length}건${diagSkipped ? ` · 미실행 ${diagSkipped}건` : ""} (눌러서 확인)</summary>
-           <div style="margin-top:6px;">
-             ${diagFail.map((x) => `<div style="font-size:11px;color:#475569;padding:5px 0;border-bottom:1px dashed var(--border);">
-               <div><strong>${esc(x.label)}</strong> · ${esc(x.status || "응답없음")}${x.errorCode ? ` · 코드 ${esc(x.errorCode)}` : ""}${x.http && x.http !== 200 ? ` · HTTP ${esc(x.http)}` : ""}${x.attempts > 1 ? ` · 재시도 ${esc(x.attempts)}회` : ""}</div>
-               ${x.message ? `<div style="color:#b91c1c;">${esc(x.message)}</div>` : ""}
-               <div style="color:var(--muted);font-size:10px;">${esc(x.path || "")}</div>
-             </div>`).join("")}
-           </div>
-         </details>`
-      : "";
-
-    const employeesText = liveEmployees ? `청년 ${liveYouth || 0}명 · 그 외 ${Math.max(liveEmployees - (liveYouth || 0), 0)}명` : "미확인";
+    // 환급 가능 여부만 노출 (세액·매출·납부 상세는 고객 화면에 표시하지 않음)
+    const maxMan = Number(fields.est_max || 0);
+    let verdict, verdictSub;
+    if (maxMan >= 30) {
+      verdict = "환급 대상 가능성 있음";
+      verdictSub = "예상 환급 가능 구간 " + fields.est_range;
+    } else if (maxMan > 0) {
+      verdict = "환급 가능성 낮음";
+      verdictSub = "예상 환급 가능 구간 " + fields.est_range;
+    } else {
+      verdict = "정밀 검토 필요";
+      verdictSub = "조회된 신고 자료만으로는 자동 판정이 어렵습니다";
+    }
 
     box.innerHTML = `
       <div class="report-head">✅ 홈택스 인증 완료 · ${esc(bizName)}</div>
       ${bizCardsHtml}
-
-      <div class="amount-badge" id="amountBadge">
-        <div class="ab-label">최근 5년 예상 환급 가능 구간</div>
-        <div class="ab-value" id="abValue">${estText}</div>
-        <div class="ab-note">${esc(sel.bizType || bizType)} · ${liveMetro ? "수도권" : "지방"} · 인원 ${employeesText}</div>
+      <div class="report-label">경정청구 환급 가능 여부</div>
+      <div class="result-box" style="text-align:left;margin:6px 0 0;padding:20px 18px;">
+        <div class="result-tag">최근 5년 자료 확인 완료</div>
+        <div style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">${esc(verdict)}</div>
+        <div style="font-size:13px;color:#cbd5e1;margin-top:6px;">${esc(verdictSub)}</div>
       </div>
-      ${basisHtml ? `<ul class="basis-list" id="basisList">${basisHtml}</ul>` : ""}
+      <div style="font-size:13px;color:var(--muted);margin-top:12px;line-height:1.65;">
+        담당 세무사·매니저가 상세 내역을 검토한 뒤 연락드리겠습니다.<br/>
+        실제 환급액은 검토 후 확정됩니다.
+      </div>
 
-      <div class="report-label">최근 5년 세액·신고 내역</div>
-      ${yearsHtml || `<div style="font-size:12.5px;color:var(--muted);">전자세금계산서 내역이 없거나 조회되지 않았습니다.</div>`}
-      <div style="margin-top:10px;">${docsHtml}${helpHtml}${notesHtml}${diagHtml}</div>
-
-      <div class="report-label">근로자 증감 (예상 환급액 정확도)</div>
+      <div class="report-label">근로자 증감 (선택)</div>
       <div style="font-size:12.5px;color:var(--muted);" id="workersLine">
-        고용·산재토탈서비스 간편인증으로 상시근로자·보수총액을 확인하면 인원 기반 공제까지 반영됩니다.
+        최근 5년 중 직원이 늘어난 해의 인원을 입력하시면 예상 구간이 더 정확해집니다.
       </div>
       <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
         <label style="font-size:12px;font-weight:700;">청년 등 인원
@@ -1503,11 +1538,11 @@
           <input type="number" id="liveGeneral" min="0" max="99" value="${liveEmployees ? Math.max(liveEmployees - (liveYouth || 0), 0) : 0}" style="width:100%;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;" />
         </label>
       </div>
-      <button type="button" class="mini-btn ghost" onclick="recomputeEstimate()">입력 인원으로 예상 환급액 다시 계산</button>
+      <button type="button" class="mini-btn ghost" onclick="recomputeEstimate()">입력 인원으로 예상 환급 구간 다시 계산</button>
 
       <div class="comwel-box" id="comwelBox">
-        <h4>📤 고용·산재토탈서비스로 정확 조회 (선택)</h4>
-        <p>같은 분의 간편인증으로 상시근로자 증감과 보수총액을 조회해 인원 기반 세액공제를 정확히 반영합니다.</p>
+        <h4>📤 고용·산재토탈서비스로 근로자 내역 확인 (선택)</h4>
+        <p>같은 분의 간편인증으로 상시근로자 증감을 확인해 인원 기반 공제를 반영합니다.</p>
         <button type="button" class="mini-btn" id="comwelAuthBtn" onclick="startComwelAuth()">고용·산재토탈 간편인증 요청</button>
         <div id="comwelWait" class="hidden" style="margin-top:8px;">
           <div style="font-size:12px;color:var(--navy);font-weight:700;">📱 스마트폰 승인 후 아래 버튼을 눌러주세요</div>
@@ -1646,22 +1681,17 @@
       }
 
       const workers = data.workers || {};
-      const payroll = data.payroll || {};
       const workerCount = countWorkers(workers.rows || []);
       if (workerCount > 0) {
         liveEmployees = workerCount;
         liveYouth = Math.min(liveYouth || 0, workerCount);
       }
 
-      const parts = [];
-      if (workers.count) parts.push(`근로자 내역 ${workers.count}건 (${workerCount}명)`);
-      if (payroll.total) parts.push(`보수총액 ${fmtWon(payroll.total)}`);
-      out.innerHTML = `
-        <div style="color:var(--green);font-weight:700;margin-bottom:4px;">✅ 고용·산재토탈 조회 완료</div>
-        <div>${parts.length ? parts.join(" · ") : "조회된 내역이 없습니다."}</div>
-        ${workers.errorCode ? `<div style="color:#b45309;margin-top:4px;">근로자 조회 코드 ${esc(workers.errorCode)} · ${esc(workers.message || "")}</div>` : ""}
-        ${payroll.errorCode ? `<div style="color:#b45309;margin-top:2px;">보수총액 조회 코드 ${esc(payroll.errorCode)} · ${esc(payroll.message || "")}</div>` : ""}
-      `;
+      // 근로자 건수·보수총액 같은 상세 금액은 고객 화면에 표시하지 않는다.
+      out.innerHTML = workerCount > 0
+        ? `<div style="color:var(--green);font-weight:700;">✅ 근로자 내역 확인 완료 · ${workerCount}명</div>
+           <div style="margin-top:2px;">예상 환급 구간에 반영했습니다.</div>`
+        : `<div style="color:var(--muted);">조회된 근로자 내역이 없습니다. 담당 세무사가 직접 확인합니다.</div>`;
       document.getElementById("comwelWait").classList.add("hidden");
 
       if (workerCount > 0) {
@@ -1674,9 +1704,10 @@
         const estData = await estRes.json();
         if (estData.ok) {
           lastLiveData.estimation = estData.estimation;
+          const comwelMsg = out.innerHTML;
           renderReport(lastLiveData);
           const again = document.getElementById("comwelResult");
-          if (again) again.innerHTML = out.innerHTML;
+          if (again) again.innerHTML = comwelMsg;
         }
       }
     } catch (e) {
@@ -1697,7 +1728,7 @@
     }
     if (bizName && bizName !== "(상호 미확인)") document.getElementById("bizName").value = bizName;
     if (bizNo && bizNo !== "-") document.getElementById("bizNo").value = bizNo;
-    lastEstimateText = "홈택스 실조회 연동 완료 (정밀 산출 대기)";
+    if (lastLiveDetail && lastLiveDetail.est_range) lastEstimateText = lastLiveDetail.est_range;
     document.getElementById("liveSection").classList.add("hidden");
     document.getElementById("progressWrap").classList.remove("hidden");
     goStep(4);
