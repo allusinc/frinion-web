@@ -282,9 +282,10 @@ export default {
         return json({
           ok: true,
           authenticated: true,
-          bizInfo: bizRes?.Result || null,
+          bizInfo: bizRes?.Result || bizRes?.ResultData || null,
           taxReport: taxRes?.Result || taxRes?.ResultData || null,
           bizStatus: bizRes?.Status,
+          bizMessage: bizRes?.TargetMessage || bizRes?.Message || null,
           taxStatus: taxRes?.Status,
           taxMessage: taxRes?.Message || taxRes?.TargetMessage || null
         });
