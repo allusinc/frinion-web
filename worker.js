@@ -232,14 +232,14 @@ export default {
 
         const buildAuth = async (aesKey) => ({
           PrivateAuthType: String(body.authType ?? "0"),
+          Token: authRaw.Token,
+          CxId: authRaw.CxId,
+          TxId: authRaw.TxId,
+          ReqTxId: authRaw.ReqTxId,
           ...(await encryptObjectFields({
             UserName: authRaw.UserName,
             BirthDate: authRaw.BirthDate,
-            UserCellphoneNumber: authRaw.UserCellphoneNumber,
-            Token: authRaw.Token,
-            CxId: authRaw.CxId,
-            TxId: authRaw.TxId,
-            ReqTxId: authRaw.ReqTxId
+            UserCellphoneNumber: authRaw.UserCellphoneNumber
           }, aesKey))
         });
 
