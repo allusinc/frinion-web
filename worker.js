@@ -1,7 +1,7 @@
 /**
  * Frinion Tax Refund Backend Worker (Cloudflare Workers)
  * - Serves static assets via env.ASSETS
- * - Provides /api/health, /api/hometax/auth, /api/hometax/report (Tilko v1.0 integration)
+ * - Provides /api/health, /api/hometax/auth, /api/hometax/check (Tilko v2.0 integration)
  *
  * Required Worker Secret:
  * - TILKO_API_KEY : Tilko API Key (32-char hex)
@@ -34,9 +34,6 @@ function bytesToB64(bytes) {
   return btoa(bin);
 }
 
-// Tilko RSA PublicKey (SubjectPublicKeyInfo DER Base64) -> RSA-OAEP / RSAES-PKCS1-v1_5
-// Note: Tilko uses PKCS#1 v1.5 RSA encryption. Web Crypto does not natively support RSA-PKCS1-v1_5 encryption,
-// so we implement standard PKCS#1 v1.5 padding + modular exponentiation via BigInt for Cloudflare Workers.
 function parseDerLength(bytes, offset) {
   let len = bytes[offset];
   if (len < 0x80) return { len, next: offset + 1 };
@@ -50,15 +47,11 @@ function parseDerLength(bytes, offset) {
 
 function extractRsaPublicKey(spkiB64) {
   const der = b64ToBytes(spkiB64);
-  let idx = 0;
-  // Find BIT STRING (0x03) or SEQUENCE inside SPKI
   function readModExp(buf, start) {
-    // Expect SEQUENCE (0x30)
     if (buf[start] !== 0x30) return null;
     const seq = parseDerLength(buf, start + 1);
     let p = seq.next;
     if (buf[p] === 0x02) {
-      // Modulus INTEGER
       const mLen = parseDerLength(buf, p + 1);
       const nBytes = buf.slice(mLen.next, mLen.next + mLen.len);
       p = mLen.next + mLen.len;
@@ -71,10 +64,8 @@ function extractRsaPublicKey(spkiB64) {
     return null;
   }
 
-  // Direct PKCS#1 RSAPublicKey or X.509 SubjectPublicKeyInfo
   let direct = readModExp(der, 0);
   if (!direct) {
-    // Scan for BIT STRING (0x03) followed by 0x00 padding byte and 0x30
     for (let i = 0; i < der.length - 4; i++) {
       if (der[i] === 0x03) {
         const bLen = parseDerLength(der, i + 1);
@@ -127,7 +118,7 @@ function rsaEncryptPkcs1v15(dataBytes, spkiB64) {
   for (const b of em) hex += b.toString(16).padStart(2, "0");
   const m = BigInt("0x" + hex);
   const c = modPow(m, e, n);
-  let cHex = c.toString(16).padStart(k * 2, "0");
+  const cHex = c.toString(16).padStart(k * 2, "0");
   const out = new Uint8Array(k);
   for (let i = 0; i < k; i++) out[i] = parseInt(cHex.slice(i * 2, i * 2 + 2), 16);
   return bytesToB64(out);
@@ -150,17 +141,21 @@ async function getTilkoPublicKey(apiKey) {
   return data.PublicKey;
 }
 
-async function callTilko(apiKey, path, bodyObj, encryptedFields = []) {
+async function encryptObjectFields(obj, aesKey) {
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined && v !== null) {
+      out[k] = await aesEncrypt(String(v), aesKey);
+    }
+  }
+  return out;
+}
+
+async function callTilko(apiKey, path, payloadBuilder) {
   const pubKey = await getTilkoPublicKey(apiKey);
   const aesKey = crypto.getRandomValues(new Uint8Array(16));
   const encKey = rsaEncryptPkcs1v15(aesKey, pubKey);
-
-  const payload = { ...bodyObj };
-  for (const field of encryptedFields) {
-    if (payload[field] !== undefined && payload[field] !== null) {
-      payload[field] = await aesEncrypt(String(payload[field]), aesKey);
-    }
-  }
+  const payload = await payloadBuilder(aesKey);
 
   const res = await fetch(`${TILKO_BASE}${path}`, {
     method: "POST",
@@ -192,49 +187,90 @@ export default {
       }
       try {
         const body = await request.json();
-        // PrivateAuthType: "0"(카카오톡), "1"(페이코), "2"(국민은행), "3"(삼성패스), "4"(통신사PASS), "5"(신한), "6"(네이버)
         const result = await callTilko(
           env.TILKO_API_KEY,
-          "/api/v1.0/hometaxsimpleauth/simpleauthrequest",
-          {
-            PrivateAuthType: String(body.authType || "0"),
+          "/api/v2.0/HometaxSimpleAuth/SimpleAuthRequest",
+          async (aesKey) => encryptObjectFields({
+            PrivateAuthType: String(body.authType ?? "0"),
             UserName: body.userName,
-            BirthDate: body.birthDate, // YYYYMMDD
-            UserCellphoneNumber: body.phone // 01012345678
-          },
-          ["UserName", "BirthDate", "UserCellphoneNumber"]
+            BirthDate: String(body.birthDate || "").replace(/[^0-9]/g, ""),
+            UserCellphoneNumber: String(body.phone || "").replace(/[^0-9]/g, "")
+          }, aesKey)
         );
-        return json({ ok: result.Status === "OK", data: result });
+        return json({
+          ok: result.Status === "OK" && Boolean(result.ResultData),
+          status: result.Status,
+          message: result.Message,
+          targetMessage: result.TargetMessage,
+          auth: result.ResultData || null
+        });
       } catch (err) {
         return json({ ok: false, message: err.message }, 500);
       }
     }
 
-    if (url.pathname === "/api/hometax/report" && request.method === "POST") {
+    if (url.pathname === "/api/hometax/check" && request.method === "POST") {
       if (!env.TILKO_API_KEY) {
         return json({ ok: false, code: "MISSING_API_KEY", message: "TILKO_API_KEY가 아직 설정되지 않았습니다." }, 503);
       }
       try {
         const body = await request.json();
-        const result = await callTilko(
+        const authRaw = {
+          PrivateAuthType: String(body.authType ?? "0"),
+          UserName: body.userName,
+          BirthDate: String(body.birthDate || "").replace(/[^0-9]/g, ""),
+          UserCellphoneNumber: String(body.phone || "").replace(/[^0-9]/g, ""),
+          Token: body.token,
+          CxId: body.cxId,
+          TxId: body.txId,
+          ReqTxId: body.reqTxId
+        };
+
+        // 1. Check simple-auth completion
+        const checkRes = await callTilko(
           env.TILKO_API_KEY,
-          "/api/v1.0/hometaxsimpleauth/uternaaz110/jonghabsodeugse/singo",
-          {
-            CxId: body.cxId,
-            PrivateAuthType: String(body.authType || "0"),
-            ReqTxId: body.reqTxId,
-            Token: body.token,
-            TxId: body.txId,
-            UserName: body.userName,
-            BirthDate: body.birthDate,
-            UserCellphoneNumber: body.phone,
-            IdentityNumber: body.identityNumber,
-            StartDate: body.startDate,
-            EndDate: body.endDate
-          },
-          ["UserName", "BirthDate", "UserCellphoneNumber", "IdentityNumber"]
+          "/api/v2.0/HometaxSimpleAuth/LoginCheck",
+          async (aesKey) => ({ Auth: await encryptObjectFields(authRaw, aesKey) })
         );
-        return json({ ok: result.Status === "OK", data: result });
+
+        if (checkRes.Status !== "OK" || checkRes.Result !== true) {
+          return json({
+            ok: false,
+            authenticated: false,
+            message: checkRes.TargetMessage || checkRes.Message || "모바일 앱에서 인증을 완료한 뒤 다시 눌러 주세요."
+          });
+        }
+
+        // 2. Fetch business profile (MyBizInfo) & income tax reports in parallel
+        const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+        const fiveYearsAgo = `${new Date().getFullYear() - 5}0101`;
+
+        const [bizRes, taxRes] = await Promise.all([
+          callTilko(
+            env.TILKO_API_KEY,
+            "/api/v2.0/HometaxSimpleAuth/MyBizInfo",
+            async (aesKey) => ({ Auth: await encryptObjectFields(authRaw, aesKey) })
+          ).catch((e) => ({ Status: "ERROR", Message: e.message })),
+          callTilko(
+            env.TILKO_API_KEY,
+            "/api/v1.0/hometaxsimpleauth/uternaaz110/jonghabsodeugse/singo",
+            async (aesKey) => ({
+              Auth: await encryptObjectFields(authRaw, aesKey),
+              StartDate: fiveYearsAgo,
+              EndDate: today
+            })
+          ).catch((e) => ({ Status: "ERROR", Message: e.message }))
+        ]);
+
+        return json({
+          ok: true,
+          authenticated: true,
+          bizInfo: bizRes?.Result || null,
+          taxReport: taxRes?.Result || taxRes?.ResultData || null,
+          bizStatus: bizRes?.Status,
+          taxStatus: taxRes?.Status,
+          taxMessage: taxRes?.Message || taxRes?.TargetMessage || null
+        });
       } catch (err) {
         return json({ ok: false, message: err.message }, 500);
       }

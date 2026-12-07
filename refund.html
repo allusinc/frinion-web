@@ -487,6 +487,76 @@
     .footer strong { color: var(--navy); }
     .hidden { display: none !important; }
     .error-msg { color: #dc2626; font-size: 13px; margin-top: 8px; font-weight: 600; }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--white);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+      box-shadow: 0 4px 12px rgba(15, 37, 71, 0.06);
+    }
+    .mode-tab {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 10px;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      background: transparent;
+      color: var(--muted);
+      transition: all 0.15s;
+    }
+    .mode-tab.active {
+      background: var(--navy);
+      color: var(--white);
+    }
+    .auth-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .auth-chip {
+      padding: 10px 6px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: var(--white);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      color: var(--text);
+    }
+    .auth-chip.selected {
+      border-color: var(--blue);
+      background: var(--blue-light);
+      color: var(--blue);
+    }
+    .live-wait {
+      background: var(--blue-light);
+      border: 1.5px solid var(--blue-border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 14px;
+      text-align: center;
+    }
+    .live-result-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 16px;
+      font-size: 13.5px;
+    }
+    @media (max-width: 480px) {
+      .auth-grid { grid-template-columns: repeat(3, 1fr); }
+    }
   </style>
 </head>
 <body>
@@ -506,7 +576,62 @@
 </section>
 
 <main class="container">
-  <div class="progress-wrap" id="progressWrap">
+  <div class="mode-tabs">
+    <button type="button" class="mode-tab active" id="tabLive" onclick="switchMode('live')">🔍 홈택스 간편인증 조회</button>
+    <button type="button" class="mode-tab" id="tabSim" onclick="switchMode('sim')">⚡ 1분 예상 시뮬레이터</button>
+  </div>
+
+  <!-- LIVE HOMETAX SECTION -->
+  <section class="card" id="liveSection">
+    <h2 class="card-title"><span class="accent">홈택스 간편인증</span> 실제 내역 조회</h2>
+    <p class="card-sub">국세청 홈택스 사업자 정보·종합소득세 신고 내역을 실시간으로 불러와 환급 가능 여부를 확인합니다.</p>
+
+    <div class="section-label">간편인증 수단 선택</div>
+    <div class="auth-grid" id="authProviderGrid">
+      <button type="button" class="auth-chip selected" data-type="0" onclick="selectAuthType(this)">카카오톡</button>
+      <button type="button" class="auth-chip" data-type="6" onclick="selectAuthType(this)">네이버</button>
+      <button type="button" class="auth-chip" data-type="4" onclick="selectAuthType(this)">통신사PASS</button>
+      <button type="button" class="auth-chip" data-type="3" onclick="selectAuthType(this)">삼성패스</button>
+      <button type="button" class="auth-chip" data-type="2" onclick="selectAuthType(this)">KB국민</button>
+      <button type="button" class="auth-chip" data-type="1" onclick="selectAuthType(this)">페이코</button>
+      <button type="button" class="auth-chip" data-type="5" onclick="selectAuthType(this)">신한</button>
+    </div>
+
+    <div class="form-grid" style="display:grid;gap:12px;">
+      <div>
+        <label style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;">대표자 성함</label>
+        <input type="text" id="liveName" placeholder="예: 홍길동" style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14.5px;" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div>
+          <label style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;">생년월일 (8자리)</label>
+          <input type="text" id="liveBirth" maxlength="8" placeholder="19820322" style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14.5px;" />
+        </div>
+        <div>
+          <label style="display:block;font-size:13px;font-weight:700;margin-bottom:5px;">휴대폰 번호</label>
+          <input type="tel" id="livePhone" placeholder="01012345678" style="width:100%;padding:11px 13px;border:1.5px solid var(--border);border-radius:10px;font-size:14.5px;" />
+        </div>
+      </div>
+    </div>
+
+    <div id="liveError" class="error-msg hidden"></div>
+
+    <button type="button" id="liveAuthBtn" onclick="requestHometaxAuth()" style="width:100%;margin-top:16px;padding:14px;border:none;border-radius:12px;background:var(--navy);color:#fff;font-size:15px;font-weight:700;cursor:pointer;">
+      간편인증 요청하기
+    </button>
+
+    <div id="liveWaitBox" class="live-wait hidden">
+      <div style="font-weight:800;color:var(--navy);font-size:15px;margin-bottom:4px;">📱 스마트폰에서 인증을 완료해 주세요</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:12px;">선택하신 앱에 도착한 인증 알림을 승인하신 뒤 아래 버튼을 눌러주세요.</div>
+      <button type="button" id="liveCheckBtn" onclick="checkHometaxReport()" style="width:100%;padding:13px;border:none;border-radius:10px;background:var(--blue);color:#fff;font-size:14.5px;font-weight:700;cursor:pointer;">
+        인증 완료 · 홈택스 내역 불러오기
+      </button>
+    </div>
+
+    <div id="liveResultBox" class="live-result-box hidden"></div>
+  </section>
+
+  <div class="progress-wrap hidden" id="progressWrap">
     <div class="progress-bars">
       <div class="p-bar active" id="bar1"></div>
       <div class="p-bar" id="bar2"></div>
@@ -520,7 +645,7 @@
   </div>
 
   <!-- STEP 1 -->
-  <section class="card" id="step1">
+  <section class="card hidden" id="step1">
     <h2 class="card-title"><span class="accent">사업자 유형</span>과 지역을 선택해주세요</h2>
     <p class="card-sub">사업장 소재지(수도권/지방)와 유형에 따라 공제 한도가 달라집니다.</p>
 
@@ -935,6 +1060,148 @@
       btn.disabled = false;
       btn.textContent = "무료 정밀 검토 신청";
     }
+  }
+
+  // ===== LIVE HOMETAX (TILKO API) =====
+  let liveAuthType = "0";
+  let liveSession = null;
+
+  function switchMode(mode) {
+    const isLive = mode === "live";
+    document.getElementById("tabLive").classList.toggle("active", isLive);
+    document.getElementById("tabSim").classList.toggle("active", !isLive);
+    document.getElementById("liveSection").classList.toggle("hidden", !isLive);
+    document.getElementById("progressWrap").classList.toggle("hidden", isLive);
+    if (isLive) {
+      ["step1","step2","step3","step4","stepDone"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add("hidden");
+      });
+    } else {
+      goStep(1);
+    }
+  }
+
+  function selectAuthType(btn) {
+    document.querySelectorAll(".auth-chip").forEach(b => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    liveAuthType = btn.dataset.type;
+  }
+
+  async function requestHometaxAuth() {
+    const errEl = document.getElementById("liveError");
+    errEl.classList.add("hidden");
+    const userName = document.getElementById("liveName").value.trim();
+    const birthDate = document.getElementById("liveBirth").value.replace(/[^0-9]/g, "");
+    const phone = document.getElementById("livePhone").value.replace(/[^0-9]/g, "");
+
+    if (!userName || birthDate.length !== 8 || phone.length < 10) {
+      errEl.textContent = "성함, 생년월일 8자리(예: 19820322), 휴대폰 번호를 정확히 입력해 주세요.";
+      errEl.classList.remove("hidden");
+      return;
+    }
+
+    const btn = document.getElementById("liveAuthBtn");
+    btn.disabled = true;
+    btn.textContent = "간편인증 요청 중...";
+
+    try {
+      const res = await fetch("/api/hometax/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ authType: liveAuthType, userName, birthDate, phone })
+      });
+      const json = await res.json();
+      if (!json.ok || !json.auth) {
+        throw new Error(json.targetMessage || json.message || "간편인증 요청에 실패했습니다.");
+      }
+      liveSession = {
+        authType: liveAuthType,
+        userName,
+        birthDate,
+        phone,
+        token: json.auth.Token,
+        cxId: json.auth.CxId,
+        txId: json.auth.TxId,
+        reqTxId: json.auth.ReqTxId
+      };
+      document.getElementById("liveWaitBox").classList.remove("hidden");
+      document.getElementById("liveResultBox").classList.add("hidden");
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "간편인증 다시 요청하기";
+    }
+  }
+
+  async function checkHometaxReport() {
+    if (!liveSession) return;
+    const errEl = document.getElementById("liveError");
+    errEl.classList.add("hidden");
+    const btn = document.getElementById("liveCheckBtn");
+    btn.disabled = true;
+    btn.textContent = "홈택스 내역 조회 중...";
+
+    try {
+      const res = await fetch("/api/hometax/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(liveSession)
+      });
+      const data = await res.json();
+      if (!data.ok || !data.authenticated) {
+        throw new Error(data.message || "아직 인증이 완료되지 않았습니다.");
+      }
+
+      const box = document.getElementById("liveResultBox");
+      const biz = data.bizInfo || {};
+      const bizList = biz.bmanBscInfrInqrDVOList || [];
+      const mainBiz = bizList[0] || biz;
+      const bizName = mainBiz.fnm || biz.txprNm || "(상호 미확인)";
+      const bizNo = mainBiz.txprDscmNo || biz.txprDscmNo || "-";
+      const emplCnt = mainBiz.emplCnt || "0";
+      const addr = mainBiz.roadBscAdr || mainBiz.ldAdr || "-";
+
+      const reports = Array.isArray(data.taxReport) ? data.taxReport : [];
+      let reportHtml = reports.length
+        ? reports.slice(0, 5).map(r => `<div class="summary-row"><span>${r.WrtDt || r.AttrYr || "신고"}</span><strong>${r.SingoGubun || r.TaxAmt || JSON.stringify(r).slice(0, 40)}</strong></div>`).join("")
+        : `<div style="color:var(--muted);font-size:12.5px;">${data.taxMessage || "종합소득세 신고 내역이 없거나 추가 확인이 필요합니다."}</div>`;
+
+      box.innerHTML = `
+        <div style="font-weight:800;color:var(--green);margin-bottom:10px;">✅ 홈택스 본인인증 및 사업자 조회 완료</div>
+        <div class="summary-row"><span>상호명</span><strong>${bizName}</strong></div>
+        <div class="summary-row"><span>사업자번호</span><strong>${bizNo}</strong></div>
+        <div class="summary-row"><span>등록 직원 수</span><strong>${emplCnt}명</strong></div>
+        <div class="summary-row"><span>사업장 소재지</span><strong>${addr}</strong></div>
+        <div style="font-weight:700;color:var(--navy);margin:12px 0 6px;">최근 신고 내역</div>
+        ${reportHtml}
+        <button type="button" onclick="applyLiveToConsult('${bizName.replace(/'/g,"")}','${bizNo}')" style="width:100%;margin-top:14px;padding:13px;border:none;border-radius:10px;background:var(--navy);color:#fff;font-weight:700;cursor:pointer;">
+          이 조회 결과로 무료 정밀 검토 신청하기 →
+        </button>
+      `;
+      box.classList.remove("hidden");
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove("hidden");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "인증 완료 · 홈택스 내역 불러오기";
+    }
+  }
+
+  function applyLiveToConsult(bizName, bizNo) {
+    if (liveSession) {
+      document.getElementById("ownerName").value = liveSession.userName;
+      document.getElementById("phone").value = liveSession.phone;
+    }
+    if (bizName && bizName !== "(상호 미확인)") document.getElementById("bizName").value = bizName;
+    if (bizNo && bizNo !== "-") document.getElementById("bizNo").value = bizNo;
+    lastEstimateText = "홈택스 실조회 연동 완료 (정밀 산출 대기)";
+    document.getElementById("liveSection").classList.add("hidden");
+    document.getElementById("progressWrap").classList.remove("hidden");
+    goStep(4);
   }
 </script>
 </body>
