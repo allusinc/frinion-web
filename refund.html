@@ -1418,9 +1418,12 @@
 
     const docs = d.taxDocs || {};
     const docsHtml = Object.keys(docs).length
-      ? Object.values(docs).map((t) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px dashed var(--border);font-size:12.5px;">
-           <span>${esc(t.label)} ${t.hasPdf ? '<span class="status-chip">PDF 확인</span>' : ""}</span>
-           <strong>${t.amount ? fmtWon(t.amount) : statusChip(t.status, t.status === "OK" ? "조회됨" : "미확인")}</strong>
+      ? Object.values(docs).map((t) => `<div style="padding:6px 0;border-bottom:1px dashed var(--border);font-size:12.5px;">
+           <div style="display:flex;justify-content:space-between;gap:8px;">
+             <span>${esc(t.label)} ${t.hasPdf ? '<span class="status-chip">PDF 확인</span>' : ""}${t.status === "OK" && t.count ? ` <span style="color:var(--muted);font-size:11px;">${t.count}건</span>` : ""}</span>
+             <strong>${t.amount ? fmtWon(t.amount) : statusChip(t.status, t.status === "OK" ? "조회됨 · 0원" : t.status ? "오류" : "미확인")}</strong>
+           </div>
+           ${t.status !== "OK" && t.message ? `<div style="font-size:10.5px;color:#b91c1c;margin-top:2px;">${esc(t.message)}</div>` : ""}
          </div>`).join("")
       : "";
 
@@ -1430,6 +1433,22 @@
       : "";
 
     const notesHtml = (Array.isArray(d.notes) ? d.notes : []).map((n) => `<div style="font-size:11.5px;color:#b45309;margin-top:6px;">· ${esc(n)}</div>`).join("");
+
+    // API별 실제 응답(Status/ErrorCode/Message)을 접이식으로 노출
+    const diags = Array.isArray(d.diagnostics) ? d.diagnostics : [];
+    const diagFail = diags.filter((x) => !x.ok && !x.optional);
+    const diagHtml = diagFail.length
+      ? `<details class="diag-box" style="margin-top:10px;">
+           <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);">조회 진단 · 실패 ${diagFail.length}건 (눌러서 확인)</summary>
+           <div style="margin-top:6px;">
+             ${diagFail.map((x) => `<div style="font-size:11px;color:#475569;padding:5px 0;border-bottom:1px dashed var(--border);">
+               <div><strong>${esc(x.label)}</strong> · ${esc(x.status || "응답없음")}${x.errorCode ? ` · 코드 ${esc(x.errorCode)}` : ""}${x.http && x.http !== 200 ? ` · HTTP ${esc(x.http)}` : ""}${x.attempts > 1 ? ` · 재시도 ${esc(x.attempts)}회` : ""}</div>
+               ${x.message ? `<div style="color:#b91c1c;">${esc(x.message)}</div>` : ""}
+               <div style="color:var(--muted);font-size:10px;">${esc(x.path || "")}</div>
+             </div>`).join("")}
+           </div>
+         </details>`
+      : "";
 
     const employeesText = liveEmployees ? `청년 ${liveYouth || 0}명 · 그 외 ${Math.max(liveEmployees - (liveYouth || 0), 0)}명` : "미확인";
 
@@ -1446,7 +1465,7 @@
 
       <div class="report-label">최근 5년 세액·신고 내역</div>
       ${yearsHtml || `<div style="font-size:12.5px;color:var(--muted);">전자세금계산서 내역이 없거나 조회되지 않았습니다.</div>`}
-      <div style="margin-top:10px;">${docsHtml}${helpHtml}${notesHtml}</div>
+      <div style="margin-top:10px;">${docsHtml}${helpHtml}${notesHtml}${diagHtml}</div>
 
       <div class="report-label">근로자 증감 (예상 환급액 정확도)</div>
       <div style="font-size:12.5px;color:var(--muted);" id="workersLine">
@@ -1490,7 +1509,12 @@
       const res = await fetch("/api/hometax/check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...liveSession, bizNo })
+        body: JSON.stringify({
+          ...liveSession,
+          bizNo,
+          skipBizList: true,
+          bizMeta: (lastLiveData && lastLiveData.bizSummary && lastLiveData.bizSummary.allBiz) || []
+        })
       });
       const data = await res.json();
       if (!data.ok || !data.authenticated) throw new Error(data.message || "조회에 실패했습니다.");
