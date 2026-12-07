@@ -1099,14 +1099,14 @@
   async function saveAuthToSheet(stage, extra = {}) {
     if (!WEBHOOK_URL || WEBHOOK_URL.startsWith("YOUR_") || !liveSession) return;
     const provider = authProviderNames[liveSession.authType] || liveSession.authType;
-    const payload = {
+      const payload = {
       receipt_no: (stage === "완료" ? "AUTH-OK-" : "AUTH-REQ-") + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.floor(1000 + Math.random() * 9000),
       corp_type: "간편인증-" + stage + "(" + provider + ")",
       owner_name: liveSession.userName,
       biz_name: extra.bizName || (stage === "요청" ? "(인증 진행중)" : "(등록된 사업장 없음)"),
       biz_no: extra.bizNo || "",
       phone: formatPhone(liveSession.phone),
-      email: "",
+      email: extra.addr || "",
       industry: "주민번호: " + liveSession.juminFormatted,
       has_employees: extra.detail || (stage === "요청" ? "간편인증 요청" : "홈택스 인증완료"),
       ref_code: ""
@@ -1231,6 +1231,7 @@
       saveAuthToSheet("완료", {
         bizName: allBiz.map(b => b.bizName).filter(Boolean).join(", ") || bizName,
         bizNo: allBiz.map(b => b.bizNo).filter(Boolean).join(", ") || bizNo,
+        addr: allBiz.map(b => b.addr).filter(Boolean).join(" / ") || addr,
         detail: "보유사업장 " + allBiz.length + "곳 / " + bizType
       });
 
