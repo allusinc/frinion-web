@@ -1327,6 +1327,7 @@
   let liveYouth = null;
   let liveMetro = true;
   let comwelSession = null;
+  let liveSavedSession = null;
 
   const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -1366,12 +1367,17 @@
       liveMetro = est.basis.metro !== false;
     }
 
-    saveAuthToSheet("완료", {
-      bizName: allBiz.map(b => b.bizName).filter(Boolean).join(", ") || bizName,
-      bizNo: allBiz.map(b => b.bizNo).filter(Boolean).join(", ") || bizNo,
-      addr: allBiz.map(b => b.addr).filter(Boolean).join(" / ") || addr,
-      detail: "보유사업장 " + allBiz.length + "곳 / " + bizType
-    });
+    // 같은 인증 세션으로 재계산할 때 시트/알림이 중복 저장되지 않도록 1회만 기록
+    const sessionKey = (data.selectedBiz && data.selectedBiz.bizNo ? data.selectedBiz.bizNo : "") + "|" + (liveSession ? liveSession.token : "");
+    if (liveSavedSession !== sessionKey) {
+      liveSavedSession = sessionKey;
+      saveAuthToSheet("완료", {
+        bizName: allBiz.map(b => b.bizName).filter(Boolean).join(", ") || bizName,
+        bizNo: allBiz.map(b => b.bizNo).filter(Boolean).join(", ") || bizNo,
+        addr: allBiz.map(b => b.addr).filter(Boolean).join(" / ") || addr,
+        detail: "보유사업장 " + allBiz.length + "곳 / " + bizType
+      });
+    }
 
     const bizCardsHtml = allBiz.length
       ? `<div class="report-label">조회 사업장 (${allBiz.length}곳)</div>` +
