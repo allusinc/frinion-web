@@ -49,7 +49,7 @@
 
 const TILKO_BASE = "https://api.tilko.net";
 const YEARS_BACK = 5;
-const WORKER_VERSION = "2026-12-08.4";
+const WORKER_VERSION = "2026-12-08.5";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -940,23 +940,14 @@ export default {
         const session = await createTilkoSession(env.TILKO_API_KEY);
         const wanted = digits(body.bizNo);
 
-        // 1) 완료여부 확인 (v1.0, 20P). 미승인 세션이면 HTTP 500 만 오고 사유가 없어
-        //    "확인 불가"로 두고 다음 단계에서 판정한다.
+        // 1) 사업장 목록 (v1.0, 200P) — 인증 확인을 겸한다. 다른 사업장 재조회는
+        //    프론트가 들고 있는 bizMeta 로 대체해 200P 를 아낀다.
         let authState = "unknown";
         let authMessage = null;
-        {
-          const checkRes = await sendTilko(session, "/api/v1.0/hometaxsimpleauth/logincheck", await flatAuthPayload(session, body));
-          const cls = classifyAuthRes(checkRes);
-          authMessage = cleanMessage(checkRes.TargetMessage || checkRes.Message);
-          if (cls === "ok") authState = "ok";
-          else if (cls === "pending") authState = "pending";
-        }
-
-        // 2) 사업장 목록 (v1.0, 200P) — 인증 확인을 겸한다. 다른 사업장 재조회는
-        //    프론트가 들고 있는 bizMeta 로 대체해 200P 를 아낀다.
         let bizSummary = { allBiz: [], bizCount: 0 };
         let bizStatus = null;
         let bizMessage = null;
+
         if (body.skipBizList && wanted && Array.isArray(body.bizMeta) && body.bizMeta.length) {
           bizSummary = {
             bizName: body.bizMeta[0].bizName || null,
@@ -978,6 +969,19 @@ export default {
           } else if (cls === "pending") {
             authState = "pending";
             authMessage = bizMessage || authMessage;
+          }
+        }
+
+        // 2) 사업장 목록으로 판정이 안 되면 완료여부 확인 (v1.0, 20P).
+        //    미승인 세션이면 HTTP 500 만 오고 사유가 없어 "확인 불가"로 남긴다.
+        if (authState === "unknown") {
+          const checkRes = await sendTilko(session, "/api/v1.0/hometaxsimpleauth/logincheck", await flatAuthPayload(session, body));
+          const cls = classifyAuthRes(checkRes);
+          const msg = cleanMessage(checkRes.TargetMessage || checkRes.Message);
+          if (cls === "ok") authState = "ok";
+          else if (cls === "pending") {
+            authState = "pending";
+            authMessage = msg || authMessage;
           }
         }
 
