@@ -1,575 +1,915 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>경정청구 무료 검토 신청 | 프리니온 FRINION</title>
-<style>
-  :root {
-    --navy: #0b1f3a;
-    --navy-light: #132d52;
-    --primary: #1a56db;
-    --primary-hover: #1e429f;
-    --primary-soft: #eff6ff;
-    --bg: #f4f7fa;
-    --surface: #ffffff;
-    --surface-sub: #f8fafc;
-    --text: #0f172a;
-    --text-sub: #475569;
-    --text-muted: #94a3b8;
-    --border: #e2e8f0;
-    --success: #059669;
-    --success-soft: #ecfdf5;
-    --danger: #dc2626;
-  }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>경정청구 예상 환급액 조회 | 프리니온 FRINION</title>
+  <meta name="description" content="최근 5년간 더 납부한 법인세·종합소득세 예상 환급액을 1분 만에 확인하고 제휴 세무사 정밀 검토를 신청하세요." />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0f2547;
+      --navy-dark: #09172e;
+      --blue: #1a56db;
+      --blue-light: #eff6ff;
+      --blue-border: #bfdbfe;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f8fafc;
+      --white: #ffffff;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+    }
 
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-  }
-  body { min-height: 100vh; display: flex; flex-direction: column; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
-  /* Header */
-  .topbar {
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 20;
-  }
-  .topbar-inner {
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 16px 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    text-decoration: none;
-    color: var(--navy);
-  }
-  .brand-mark {
-    width: 30px;
-    height: 30px;
-    border-radius: 6px;
-    background: var(--navy);
-    color: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 800;
-    font-size: 15px;
-  }
-  .brand-name { font-weight: 800; font-size: 18px; letter-spacing: 0.04em; }
-  .home-link {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--text-sub);
-    text-decoration: none;
-    padding: 7px 14px;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-  }
-  .home-link:hover { border-color: var(--navy); color: var(--navy); }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
 
-  /* Hero Strip */
-  .hero-strip {
-    background: linear-gradient(135deg, var(--navy) 0%, var(--navy-light) 100%);
-    color: #fff;
-    padding: 28px 20px;
-    text-align: center;
-  }
-  .hero-kicker {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    color: #93c5fd;
-    margin-bottom: 6px;
-  }
-  .hero-title {
-    margin: 0;
-    font-size: 22px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
+    .topbar {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: 0.04em;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--navy);
+      color: var(--white);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .back-link {
+      font-size: 14px;
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      transition: all 0.15s;
+    }
+    .back-link:hover { color: var(--navy); border-color: var(--navy); background: var(--bg); }
 
-  /* Progress */
-  .progress-wrap {
-    max-width: 560px;
-    width: 100%;
-    margin: 22px auto 0;
-    padding: 0 20px;
-  }
-  .progress-steps { display: flex; gap: 6px; margin-bottom: 8px; }
-  .step-dot { flex: 1; height: 4px; border-radius: 999px; background: var(--border); }
-  .step-dot.active { background: var(--navy); }
-  .step-dot.done { background: var(--primary); opacity: 0.5; }
-  .progress-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--text-sub);
-    display: flex;
-    justify-content: space-between;
-  }
+    .hero-band {
+      background: linear-gradient(135deg, var(--navy-dark) 0%, var(--navy) 100%);
+      color: var(--white);
+      padding: 32px 20px 44px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #93c5fd;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .hero-band h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .hero-band p {
+      font-size: 14px;
+      color: #cbd5e1;
+      margin-top: 6px;
+    }
 
-  /* Main */
-  .main {
-    flex: 1;
-    max-width: 560px;
-    width: 100%;
-    margin: 0 auto;
-    padding: 18px 20px 48px;
-  }
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    padding: 28px 24px;
-    box-shadow: 0 6px 24px rgba(11, 31, 58, 0.06);
-  }
-  h2.title {
-    margin: 0 0 8px;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .accent { color: var(--primary); }
-  p.subtitle { margin: 0 0 22px; font-size: 14px; color: var(--text-sub); }
+    .container {
+      max-width: 560px;
+      width: 100%;
+      margin: -20px auto 48px;
+      padding: 0 16px;
+      flex: 1;
+    }
 
-  /* Type Buttons */
-  .type-list { display: flex; flex-direction: column; gap: 14px; }
-  .type-btn {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    padding: 18px 20px;
-    border-radius: 12px;
-    border: 1.5px solid var(--border);
-    background: var(--surface);
-    cursor: pointer;
-    text-align: left;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  .type-btn:hover { border-color: var(--navy); background: var(--primary-soft); }
-  .type-left { display: flex; align-items: center; gap: 14px; }
-  .type-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 10px;
-    background: var(--navy);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
-  .type-title { font-size: 17px; font-weight: 700; color: var(--navy); margin-bottom: 2px; }
-  .type-desc { font-size: 13px; color: var(--text-sub); }
-  .chevron { color: var(--navy); font-size: 20px; font-weight: 700; }
+    .progress-wrap {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(15, 37, 71, 0.05);
+    }
+    .progress-bars {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .p-bar {
+      flex: 1;
+      height: 5px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      transition: background 0.25s;
+    }
+    .p-bar.active { background: var(--navy); }
+    .p-bar.done { background: var(--blue); }
+    .progress-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
 
-  .info-banner {
-    margin-top: 20px;
-    padding: 14px 16px;
-    border-radius: 10px;
-    background: var(--surface-sub);
-    border: 1px solid var(--border);
-    font-size: 13px;
-    color: var(--text-sub);
-  }
+    .card {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px 24px;
+      box-shadow: 0 10px 28px rgba(15, 37, 71, 0.06);
+    }
+    .card-title {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 6px;
+      letter-spacing: -0.02em;
+    }
+    .card-title .accent { color: var(--blue); }
+    .card-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 22px;
+    }
 
-  /* Form */
-  .field { margin-bottom: 16px; }
-  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-  .req { color: var(--primary); margin-left: 2px; }
-  .hint { font-size: 12px; color: var(--text-muted); font-weight: 400; margin-left: 4px; }
-  input[type="text"], input[type="tel"], input[type="email"], select {
-    width: 100%;
-    height: 46px;
-    padding: 0 14px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 15px;
-    font-family: inherit;
-    outline: none;
-  }
-  input:focus, select:focus {
-    border-color: var(--navy);
-    box-shadow: 0 0 0 3px rgba(11, 31, 58, 0.08);
-  }
+    .section-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      margin: 18px 0 10px;
+    }
 
-  .chip-group { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip {
-    flex: 1;
-    min-width: 100px;
-    padding: 11px 10px;
-    border-radius: 9px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--text-sub);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    text-align: center;
-  }
-  .chip.selected {
-    border-color: var(--navy);
-    background: var(--navy);
-    color: #fff;
-  }
+    .type-list { display: flex; flex-direction: column; gap: 12px; }
+    .type-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: inherit;
+    }
+    .type-btn:hover {
+      border-color: var(--blue);
+      background: var(--blue-light);
+      transform: translateY(-1px);
+    }
+    .type-btn.selected {
+      border-color: var(--blue);
+      background: var(--blue-light);
+      box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.12);
+    }
+    .type-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--navy);
+      color: var(--white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .type-info { flex: 1; }
+    .type-name { font-size: 16px; font-weight: 700; color: var(--text); }
+    .type-desc { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .type-arrow { color: var(--muted); font-size: 18px; font-weight: 600; }
 
-  .consent-box {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    background: var(--surface-sub);
-    margin-bottom: 18px;
-  }
-  .consent-row { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 14px; font-weight: 600; }
-  .consent-row input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--navy); flex-shrink: 0; }
-  .consent-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-sub); }
+    .seg-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .seg-btn {
+      padding: 12px 10px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: var(--white);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+    .seg-btn span {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .seg-btn.selected {
+      border-color: var(--blue);
+      background: var(--blue-light);
+      color: var(--blue);
+    }
 
-  .btn-row { display: flex; gap: 10px; margin-top: 20px; }
-  .btn {
-    height: 48px;
-    border-radius: 10px;
-    font-size: 15px;
-    font-weight: 700;
-    font-family: inherit;
-    cursor: pointer;
-    border: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    text-decoration: none;
-  }
-  .btn-secondary { flex: 0 0 96px; background: var(--surface-sub); color: var(--text-sub); border: 1px solid var(--border); }
-  .btn-primary { flex: 1; background: var(--navy); color: #fff; }
-  .btn-primary:hover { background: var(--navy-light); }
-  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
-  .error-msg { margin-top: 10px; font-size: 13px; color: var(--danger); font-weight: 600; }
+    .stepper-card {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+    .stepper-info strong { display: block; font-size: 14px; color: var(--text); }
+    .stepper-info span { font-size: 12px; color: var(--muted); }
+    .stepper-ctrl {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .step-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+    }
+    .step-btn:hover { background: var(--blue-light); border-color: var(--blue); }
+    .step-val {
+      min-width: 32px;
+      text-align: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--navy);
+    }
 
-  .complete-badge {
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--success-soft);
-    color: var(--success);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin: 0 auto 16px;
-    font-size: 28px;
-    font-weight: 800;
-  }
-  .summary-box {
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px 16px;
-    margin: 18px 0;
-    background: var(--surface-sub);
-    text-align: left;
-  }
-  .summary-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 6px 0;
-    font-size: 14px;
-    border-bottom: 1px dashed var(--border);
-  }
-  .summary-row:last-child { border-bottom: none; }
-  .summary-key { color: var(--text-sub); }
-  .summary-val { font-weight: 600; text-align: right; }
+    .check-list { display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      cursor: pointer;
+      font-size: 13.5px;
+      transition: all 0.15s;
+    }
+    .check-item:hover { border-color: var(--blue-border); background: #fafcff; }
+    .check-item input { margin-top: 3px; accent-color: var(--blue); width: 16px; height: 16px; }
+    .check-item strong { display: block; font-size: 13.5px; color: var(--text); }
+    .check-item small { color: var(--muted); font-size: 12px; }
 
-  /* Footer */
-  .footer {
-    border-top: 1px solid var(--border);
-    background: var(--surface);
-    padding: 22px 20px 28px;
-  }
-  .footer-inner {
-    max-width: 960px;
-    margin: 0 auto;
-    font-size: 12px;
-    color: var(--text-muted);
-    line-height: 1.75;
-  }
-</style>
+    .result-box {
+      background: linear-gradient(135deg, #0f2547 0%, #1e3a8a 100%);
+      color: var(--white);
+      border-radius: 16px;
+      padding: 24px 20px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .result-tag {
+      display: inline-block;
+      background: rgba(255,255,255,0.16);
+      color: #dbeafe;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+      margin-bottom: 10px;
+    }
+    .result-amount {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+    .result-sub {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .breakdown-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+    }
+    .bd-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 10px;
+    }
+    .bd-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13.5px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e5e7eb;
+    }
+    .bd-row:last-child { border-bottom: none; }
+    .bd-row span:first-child { color: var(--muted); }
+    .bd-row strong { color: var(--text); }
+
+    .field { margin-bottom: 15px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .req { color: #dc2626; }
+    .field input, .field select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: inherit;
+      color: var(--text);
+      background: var(--white);
+      transition: border-color 0.15s;
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(26, 86, 219, 0.1);
+    }
+
+    .consent-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin: 16px 0 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      color: #374151;
+      cursor: pointer;
+    }
+    .consent-box input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--blue); }
+
+    .btn-row { display: flex; gap: 10px; margin-top: 18px; }
+    .btn {
+      flex: 1;
+      padding: 14px 18px;
+      border-radius: 11px;
+      font-size: 15px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      transition: all 0.15s;
+    }
+    .btn-secondary {
+      flex: 0 0 92px;
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-primary { background: var(--navy); color: var(--white); }
+    .btn-primary:hover { background: var(--blue); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .notice-box {
+      margin-top: 16px;
+      padding: 12px 14px;
+      background: var(--bg);
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .done-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: var(--green-bg);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 14px;
+      font-size: 28px;
+      font-weight: 800;
+    }
+    .summary-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin: 18px 0;
+      font-size: 14px;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+    .summary-row:last-child { border-bottom: none; }
+    .summary-row span:first-child { color: var(--muted); }
+    .summary-row strong { color: var(--text); }
+
+    .call-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px;
+      border-radius: 11px;
+      background: var(--blue-light);
+      border: 1.5px solid var(--blue-border);
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 15px;
+      text-decoration: none;
+      margin-top: 8px;
+    }
+    .call-btn:hover { background: #dbeafe; }
+
+    .footer {
+      text-align: center;
+      padding: 24px 16px 36px;
+      font-size: 12.5px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: var(--white);
+    }
+    .footer strong { color: var(--navy); }
+    .hidden { display: none !important; }
+    .error-msg { color: #dc2626; font-size: 13px; margin-top: 8px; font-weight: 600; }
+  </style>
 </head>
 <body>
 
 <header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="/">
-      <span class="brand-mark">F</span>
-      <span class="brand-name">FRINION</span>
-    </a>
-    <a class="home-link" href="/">홈으로</a>
-  </div>
+  <a class="brand" href="/">
+    <span class="brand-mark">F</span>
+    <span>FRINION</span>
+  </a>
+  <a class="back-link" href="/">홈으로</a>
 </header>
 
-<section class="hero-strip">
-  <div class="hero-kicker">FRINION TAX CONSULTING</div>
-  <h1 class="hero-title">경정청구 무료 사전 검토</h1>
+<section class="hero-band">
+  <div class="hero-badge">FRINION TAX CONSULTING v2</div>
+  <h1>경정청구 예상 환급액 1분 조회</h1>
+  <p>최근 5년간 더 낸 세금·누락된 세액공제를 바로 계산해 보세요</p>
 </section>
 
-<div class="progress-wrap">
-  <div class="progress-steps">
-    <div class="step-dot active" id="dot1"></div>
-    <div class="step-dot" id="dot2"></div>
-    <div class="step-dot" id="dot3"></div>
+<main class="container">
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bars">
+      <div class="p-bar active" id="bar1"></div>
+      <div class="p-bar" id="bar2"></div>
+      <div class="p-bar" id="bar3"></div>
+      <div class="p-bar" id="bar4"></div>
+    </div>
+    <div class="progress-meta">
+      <span id="stepLabel">1단계 · 사업자 유형 &amp; 지역</span>
+      <span id="stepCount">1 / 4</span>
+    </div>
   </div>
-  <div class="progress-label">
-    <span id="stepTitle">1단계 · 사업자 유형 선택</span>
-    <span id="stepCount">1 / 3</span>
-  </div>
-</div>
 
-<main class="main">
+  <!-- STEP 1 -->
   <section class="card" id="step1">
-    <h2 class="title"><span class="accent">사업자 유형</span>을 선택해주세요</h2>
-    <p class="subtitle">최근 5년간 더 납부한 세금·누락된 세액공제 여부를 제휴 세무사와 함께 검토해 드립니다.</p>
+    <h2 class="card-title"><span class="accent">사업자 유형</span>과 지역을 선택해주세요</h2>
+    <p class="card-sub">사업장 소재지(수도권/지방)와 유형에 따라 공제 한도가 달라집니다.</p>
 
-    <div class="type-list">
-      <button class="type-btn" onclick="selectType('법인사업자')">
-        <div class="type-left">
-          <div class="type-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M9 13h1M9 17h1M14 9h1M14 13h1M14 17h1"/>
-            </svg>
-          </div>
-          <div>
-            <div class="type-title">법인사업자</div>
-            <div class="type-desc">법인세 · 고용증대 · R&amp;D 세액공제 검토</div>
-          </div>
-        </div>
-        <span class="chevron">›</span>
+    <div class="section-label">사업장 소재지</div>
+    <div class="seg-grid">
+      <button type="button" class="seg-btn selected" id="regionMetro" onclick="selectRegion('수도권')">
+        수도권
+        <span>서울 · 경기 · 인천</span>
       </button>
-
-      <button class="type-btn" onclick="selectType('개인사업자')">
-        <div class="type-left">
-          <div class="type-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-              <circle cx="12" cy="7" r="4"/>
-            </svg>
-          </div>
-          <div>
-            <div class="type-title">개인사업자</div>
-            <div class="type-desc">병·의원 · 일반 사업장 종합소득세 환급 검토</div>
-          </div>
-        </div>
-        <span class="chevron">›</span>
+      <button type="button" class="seg-btn" id="regionNonMetro" onclick="selectRegion('지방')">
+        수도권 외 지방
+        <span>충청 · 강원 · 영남 · 호남 등</span>
       </button>
     </div>
 
-    <div class="info-banner">
-      세무·회계 등 자격이 필요한 업무는 제휴 세무사가 직접 검토하고 수행합니다. 사전 검토 신청에는 비용이 발생하지 않습니다.
+    <div class="section-label" style="margin-top:22px;">사업자 유형</div>
+    <div class="type-list">
+      <button type="button" class="type-btn" onclick="selectType('법인사업자')">
+        <div class="type-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9h1M9 13h1M9 17h1" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="type-info">
+          <div class="type-name">법인사업자</div>
+          <div class="type-desc">법인세 · 통합고용 · R&amp;D 세액공제 계산</div>
+        </div>
+        <span class="type-arrow">›</span>
+      </button>
+
+      <button type="button" class="type-btn" onclick="selectType('개인사업자')">
+        <div class="type-icon">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="type-info">
+          <div class="type-name">개인사업자</div>
+          <div class="type-desc">병·의원 · 일반 사업장 종합소득세 환급 계산</div>
+        </div>
+        <span class="type-arrow">›</span>
+      </button>
+    </div>
+
+    <div class="notice-box">
+      세무·회계 등 자격이 필요한 정밀 검토와 신고는 제휴 세무사가 직접 수행합니다.
     </div>
   </section>
 
-  <section class="card" id="step2" style="display:none;">
-    <h2 class="title"><span id="selectedTypeLabel" class="accent">개인사업자</span> 정보 입력</h2>
-    <p class="subtitle">검토 안내를 받으실 대표자 및 사업장 정보를 입력해 주세요.</p>
+  <!-- STEP 2: 시뮬레이터 입력 -->
+  <section class="card hidden" id="step2">
+    <h2 class="card-title"><span class="accent">고용·납부세액</span> 현황을 알려주세요</h2>
+    <p class="card-sub">최근 5년 중 직원이 늘었던 해를 기준으로 입력해 주세요.</p>
 
-    <div class="field">
-      <label for="ownerName">대표자 성함<span class="req">*</span></label>
-      <input type="text" id="ownerName" placeholder="예: 홍길동" autocomplete="name" />
+    <div class="stepper-card">
+      <div class="stepper-info">
+        <strong>청년 등 우대 근로자 증가 수</strong>
+        <span>만 15~34세, 경력단절여성, 장애인, 60세 이상</span>
+      </div>
+      <div class="stepper-ctrl">
+        <button type="button" class="step-btn" onclick="chgCount('youth', -1)">−</button>
+        <span class="step-val" id="youthVal">1</span>
+        <button type="button" class="step-btn" onclick="chgCount('youth', 1)">+</button>
+      </div>
     </div>
-    <div class="field">
-      <label for="bizName">상호명<span class="req">*</span></label>
-      <input type="text" id="bizName" placeholder="예: OO의원 / OO식당" />
+
+    <div class="stepper-card">
+      <div class="stepper-info">
+        <strong>일반 근로자 증가 수</strong>
+        <span>만 35~59세 상시근로자</span>
+      </div>
+      <div class="stepper-ctrl">
+        <button type="button" class="step-btn" onclick="chgCount('general', -1)">−</button>
+        <span class="step-val" id="generalVal">0</span>
+        <button type="button" class="step-btn" onclick="chgCount('general', 1)">+</button>
+      </div>
     </div>
-    <div class="field">
-      <label for="bizNo">사업자등록번호<span class="hint">(선택)</span></label>
-      <input type="text" id="bizNo" placeholder="000-00-00000" inputmode="numeric" />
-    </div>
-    <div class="field">
-      <label for="phone">휴대폰번호<span class="req">*</span></label>
-      <input type="tel" id="phone" placeholder="010-0000-0000" inputmode="tel" />
-    </div>
-    <div class="field">
-      <label for="email">이메일<span class="hint">(선택)</span></label>
-      <input type="email" id="email" placeholder="example@email.com" />
-    </div>
-    <div class="field">
-      <label for="industry">업종</label>
-      <select id="industry">
-        <option value="병·의원 / 약국">병·의원 / 약국</option>
-        <option value="음식점 / 카페">음식점 / 카페</option>
-        <option value="도소매 / 온라인">도소매 / 온라인</option>
-        <option value="서비스 / 학원 / 미용">서비스 / 학원 / 미용</option>
-        <option value="기타 업종">기타 업종</option>
+
+    <div class="field" style="margin-top:16px;">
+      <label for="paidTaxBand">최근 5년간 납부한 총 세액 (종소세 또는 법인세)</label>
+      <select id="paidTaxBand">
+        <option value="1000">1,000만 원 미만</option>
+        <option value="2500" selected>1,000만 ~ 3,000만 원</option>
+        <option value="4500">3,000만 ~ 6,000만 원</option>
+        <option value="8000">6,000만 ~ 1억 원</option>
+        <option value="15000">1억 원 이상</option>
       </select>
     </div>
-    <div class="field">
-      <label>최근 5년 내 상시근로자(직원) 채용 이력</label>
-      <div class="chip-group">
-        <button type="button" class="chip selected" data-emp="직원 있음" onclick="selectEmp(this)">직원 있음</button>
-        <button type="button" class="chip" data-emp="1인 사업장" onclick="selectEmp(this)">1인 사업장</button>
-        <button type="button" class="chip" data-emp="잘 모름" onclick="selectEmp(this)">잘 모름</button>
-      </div>
-    </div>
-    <div class="field">
-      <label for="refCode">담당자 / 신청번호<span class="hint">(선택)</span></label>
-      <input type="text" id="refCode" placeholder="담당자 안내 코드가 있으면 입력" />
-    </div>
 
-    <div class="consent-box">
-      <label class="consent-row">
-        <input type="checkbox" id="consentCheck" />
-        <span>[필수] 경정청구 사전 검토를 위한 개인정보 수집·이용에 동의합니다.</span>
+    <div class="section-label">추가 공제 해당 항목 (해당 시 체크)</div>
+    <div class="check-list">
+      <label class="check-item">
+        <input type="checkbox" id="chkInsurance" checked />
+        <div>
+          <strong>신규 채용 시 4대보험 가입</strong>
+          <small>사회보험료 세액공제 (청년 100% / 일반 50%)</small>
+        </div>
       </label>
-      <div class="consent-detail">
-        수집 항목: 대표자 성함, 상호명, 사업자등록번호, 연락처, 이메일, 업종<br/>
-        이용 목적: 경정청구 사전 검토 및 제휴 세무사 연결 상담<br/>
-        보유 기간: 상담 종료 및 동의 철회 시까지
-      </div>
+      <label class="check-item">
+        <input type="checkbox" id="chkStartup" />
+        <div>
+          <strong>창업 5년 이내 중소기업 · 병의원 외 업종</strong>
+          <small>창업중소기업 세액감면 (50~100%) 검토</small>
+        </div>
+      </label>
+      <label class="check-item">
+        <input type="checkbox" id="chkInvest" />
+        <div>
+          <strong>최근 5년 내 의료기기·설비투자 또는 연구부서 보유</strong>
+          <small>통합투자세액공제 · R&amp;D 세액공제 검토</small>
+        </div>
+      </label>
     </div>
-
-    <div class="error-msg" id="formError" style="display:none;"></div>
 
     <div class="btn-row">
       <button type="button" class="btn btn-secondary" onclick="goStep(1)">이전</button>
-      <button type="button" class="btn btn-primary" id="submitBtn" onclick="submitForm()">무료 검토 신청하기</button>
+      <button type="button" class="btn btn-primary" onclick="calcAndShow()">예상 환급액 확인하기</button>
     </div>
   </section>
 
-  <section class="card" id="step3" style="display:none; text-align:center;">
-    <div class="complete-badge">✓</div>
-    <h2 class="title">무료 검토 신청이 <span class="accent">접수</span>되었습니다</h2>
-    <p class="subtitle">담당자 확인 후 순차적으로 연락드리겠습니다.</p>
+  <!-- STEP 3: 예상 환급액 결과 -->
+  <section class="card hidden" id="step3">
+    <div class="result-box">
+      <div class="result-tag" id="resTag">법인사업자 · 수도권 기준</div>
+      <div style="font-size:13px;color:#bfdbfe;margin-bottom:4px;">예상 환급 가능 금액</div>
+      <div class="result-amount" id="resRange">약 1,450만 ~ 2,500만 원</div>
+      <div class="result-sub" id="resHint">납부하신 세액 한도 내에서 최근 5년치 경정청구가 가능합니다.</div>
+    </div>
 
-    <div class="summary-box">
-      <div class="summary-row"><span class="summary-key">접수번호</span><span class="summary-val" id="resReceiptNo">-</span></div>
-      <div class="summary-row"><span class="summary-key">사업자 유형</span><span class="summary-val" id="resCorpType">-</span></div>
-      <div class="summary-row"><span class="summary-key">상호 / 대표자</span><span class="summary-val" id="resName">-</span></div>
-      <div class="summary-row"><span class="summary-key">연락처</span><span class="summary-val" id="resPhone">-</span></div>
-      <div class="summary-row"><span class="summary-key">업종 / 직원</span><span class="summary-val" id="resDetail">-</span></div>
+    <div class="breakdown-box">
+      <div class="bd-title">적용 가능한 주요 공제 항목</div>
+      <div class="bd-row">
+        <span>고용증대 · 통합고용 세액공제</span>
+        <strong id="bdEmp">-</strong>
+      </div>
+      <div class="bd-row">
+        <span>사회보험료 세액공제 (4대보험)</span>
+        <strong id="bdIns">-</strong>
+      </div>
+      <div class="bd-row">
+        <span>창업감면 · 투자 · R&amp;D 공제</span>
+        <strong id="bdExtra">-</strong>
+      </div>
+    </div>
+
+    <div class="notice-box" style="margin-top:0;margin-bottom:16px;">
+      ※ 위 금액은 입력하신 조건 기준의 모의 추정액이며, 실제 환급 확정액은 제휴 세무사의 홈택스 신고서 정밀 검토 후 결정됩니다.
     </div>
 
     <div class="btn-row">
-      <button type="button" class="btn btn-secondary" onclick="goHome()">처음으로</button>
-      <a class="btn btn-primary" href="tel:01044970602">전화 문의 · 010-4497-0602</a>
+      <button type="button" class="btn btn-secondary" onclick="goStep(2)">다시 계산</button>
+      <button type="button" class="btn btn-primary" onclick="goStep(4)">정밀 검토 무료 신청하기</button>
     </div>
+  </section>
+
+  <!-- STEP 4: 정밀 검토 신청 폼 -->
+  <section class="card hidden" id="step4">
+    <h2 class="card-title"><span class="accent">정밀 검토</span>를 신청해 주세요</h2>
+    <p class="card-sub">방금 계산된 진단 내역을 제휴 세무사에게 바로 전달합니다.</p>
+
+    <form id="refundForm" onsubmit="handleSubmit(event)">
+      <div class="field">
+        <label for="ownerName">대표자 성함 <span class="req">*</span></label>
+        <input id="ownerName" type="text" placeholder="예: 홍길동" required />
+      </div>
+      <div class="field">
+        <label for="bizName">상호 / 병원명 <span class="req">*</span></label>
+        <input id="bizName" type="text" placeholder="예: 성복의원 / 주식회사 프리니온" required />
+      </div>
+      <div class="field">
+        <label for="phone">연락처 (휴대폰) <span class="req">*</span></label>
+        <input id="phone" type="tel" placeholder="010-0000-0000" required />
+      </div>
+      <div class="field">
+        <label for="bizNo">사업자등록번호 (선택)</label>
+        <input id="bizNo" type="text" placeholder="000-00-00000" />
+      </div>
+      <div class="field">
+        <label for="email">결과 안내 이메일 (선택)</label>
+        <input id="email" type="email" placeholder="example@email.com" />
+      </div>
+      <div class="field">
+        <label for="industry">업종</label>
+        <select id="industry">
+          <option value="병·의원 / 치과 / 한의원">병·의원 / 치과 / 한의원</option>
+          <option value="외식업 / 카페 / 프랜차이즈">외식업 / 카페 / 프랜차이즈</option>
+          <option value="도·소매 / 이커머스">도·소매 / 이커머스</option>
+          <option value="제조 / 건설 / 운수">제조 / 건설 / 운수</option>
+          <option value="IT / 전문서비스 / 기타">IT / 전문서비스 / 기타</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="refCode">담당자 또는 추천 코드 (선택)</label>
+        <input id="refCode" type="text" placeholder="안내받으신 담당자명 또는 코드" />
+      </div>
+
+      <label class="consent-box">
+        <input type="checkbox" id="consentCheck" required />
+        <span><strong>[필수] 개인·법인정보 수집 및 제휴 세무사 상담 전달에 동의합니다.</strong><br/>입력하신 정보와 예상 환급액 진단 결과는 경정청구 검토 및 상담 안내 목적으로만 사용됩니다.</span>
+      </label>
+
+      <div class="error-msg hidden" id="formError"></div>
+
+      <div class="btn-row">
+        <button type="button" class="btn btn-secondary" onclick="goStep(3)">이전</button>
+        <button type="submit" class="btn btn-primary" id="submitBtn">무료 정밀 검토 신청</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- STEP 5: 완료 -->
+  <section class="card hidden" id="stepDone" style="text-align:center;">
+    <div class="done-icon">✓</div>
+    <h2 class="card-title" style="text-align:center;">정밀 검토 신청이 완료되었습니다</h2>
+    <p class="card-sub" style="text-align:center;">담당자가 확인 후 영업일 기준 1일 이내에 연락드리겠습니다.</p>
+
+    <div class="summary-box" style="text-align:left;">
+      <div class="summary-row"><span>접수번호</span><strong id="doneNo">-</strong></div>
+      <div class="summary-row"><span>사업자 유형</span><strong id="doneType">-</strong></div>
+      <div class="summary-row"><span>예상 환급 구간</span><strong id="doneEst" style="color:var(--blue);">-</strong></div>
+      <div class="summary-row"><span>상호 / 대표자</span><strong id="doneName">-</strong></div>
+      <div class="summary-row"><span>연락처</span><strong id="donePhone">-</strong></div>
+    </div>
+
+    <a class="call-btn" href="tel:01044970602">빠른 전화 문의 · 010-4497-0602</a>
+    <button type="button" class="btn btn-secondary" style="width:100%;margin-top:10px;" onclick="location.href='/'">프리니온 홈으로 돌아가기</button>
   </section>
 </main>
 
 <footer class="footer">
-  <div class="footer-inner">
-    <div><strong>프리니온 (FRINION)</strong> · 경기도 화성시 병점구 병점노을6로 30, 2층 208호 내 와이1호(병점동)</div>
-    <div>전화 : 010-4497-0602 · 사업자등록번호 : 898-05-03660</div>
-    <div>Copyright © FRINION. All rights reserved.</div>
-  </div>
+  <div><strong>프리니온 (FRINION)</strong> · 경기도 화성시 병점노을6로 30, 2층 208호 내 와이1호(병점동)</div>
+  <div style="margin-top:4px;">전화 : 010-4497-0602 · 사업자등록번호 : 898-05-03660</div>
+  <div style="margin-top:4px;">Copyright © FRINION. All rights reserved.</div>
 </footer>
 
 <script>
-  // ★ 아래에 Google Apps Script 웹앱 배포 URL을 붙여넣으세요!
   const WEBHOOK_URL = "https://script.google.com/macros/s/AKfycbzyfMUSclI_97biyqaGY0khpXjpLDsZoplnlVGrU7KFALNMGG2KgD-aUkh_c0OlpPEU/exec";
 
-  let state = { corpType: "개인사업자", hasEmployees: "직원 있음" };
+  let selectedRegion = "수도권";
+  let selectedType = "법인사업자";
+  let youthCount = 1;
+  let generalCount = 0;
+  let lastEstimateText = "";
 
-  function selectType(type) {
-    state.corpType = type;
-    document.getElementById("selectedTypeLabel").textContent = type;
+  const stepMeta = {
+    1: ["1단계 · 사업자 유형 & 지역", "1 / 4"],
+    2: ["2단계 · 고용·납부세액 입력", "2 / 4"],
+    3: ["3단계 · 예상 환급액 확인", "3 / 4"],
+    4: ["4단계 · 정밀 검토 신청", "4 / 4"]
+  };
+
+  function selectRegion(r) {
+    selectedRegion = r;
+    document.getElementById("regionMetro").classList.toggle("selected", r === "수도권");
+    document.getElementById("regionNonMetro").classList.toggle("selected", r === "지방");
+  }
+
+  function selectType(t) {
+    selectedType = t;
     goStep(2);
   }
 
-  function selectEmp(el) {
-    document.querySelectorAll(".chip").forEach(c => c.classList.remove("selected"));
-    el.classList.add("selected");
-    state.hasEmployees = el.dataset.emp;
+  function chgCount(kind, delta) {
+    if (kind === "youth") {
+      youthCount = Math.max(0, Math.min(30, youthCount + delta));
+      document.getElementById("youthVal").textContent = youthCount;
+    } else {
+      generalCount = Math.max(0, Math.min(30, generalCount + delta));
+      document.getElementById("generalVal").textContent = generalCount;
+    }
   }
 
-  function goStep(n) {
-    document.getElementById("step1").style.display = n === 1 ? "block" : "none";
-    document.getElementById("step2").style.display = n === 2 ? "block" : "none";
-    document.getElementById("step3").style.display = n === 3 ? "block" : "none";
-
-    const dots = [document.getElementById("dot1"), document.getElementById("dot2"), document.getElementById("dot3")];
-    dots.forEach((d, idx) => {
-      d.className = "step-dot";
-      if (idx + 1 < n) d.classList.add("done");
-      if (idx + 1 === n) d.classList.add("active");
+  function goStep(step) {
+    ["step1", "step2", "step3", "step4", "stepDone"].forEach(id => {
+      document.getElementById(id).classList.add("hidden");
     });
 
-    const titles = {
-      1: "1단계 · 사업자 유형 선택",
-      2: "2단계 · 대표자 정보 입력",
-      3: "3단계 · 신청 접수 완료"
-    };
-    document.getElementById("stepTitle").textContent = titles[n];
-    document.getElementById("stepCount").textContent = n + " / 3";
+    if (step === "done") {
+      document.getElementById("progressWrap").classList.add("hidden");
+      document.getElementById("stepDone").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+
+    document.getElementById("progressWrap").classList.remove("hidden");
+    document.getElementById("step" + step).classList.remove("hidden");
+    for (let i = 1; i <= 4; i++) {
+      const b = document.getElementById("bar" + i);
+      b.classList.remove("active", "done");
+      if (i < step) b.classList.add("done");
+      if (i === step) b.classList.add("active");
+    }
+    document.getElementById("stepLabel").textContent = stepMeta[step][0];
+    document.getElementById("stepCount").textContent = stepMeta[step][1];
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function goHome() {
-    document.getElementById("ownerName").value = "";
-    document.getElementById("bizName").value = "";
-    document.getElementById("bizNo").value = "";
-    document.getElementById("phone").value = "";
-    document.getElementById("email").value = "";
-    document.getElementById("refCode").value = "";
-    document.getElementById("consentCheck").checked = false;
-    document.getElementById("formError").style.display = "none";
-    goStep(1);
+  function fmtMan(val) {
+    if (val >= 10000) {
+      const eok = Math.floor(val / 10000);
+      const man = Math.round(val % 10000);
+      return man > 0 ? eok + "억 " + man.toLocaleString() + "만 원" : eok + "억 원";
+    }
+    return Math.round(val).toLocaleString() + "만 원";
   }
 
-  async function submitForm() {
+  function calcAndShow() {
+    const isMetro = selectedRegion === "수도권";
+    const paidCap = parseInt(document.getElementById("paidTaxBand").value, 10) || 2500;
+    const hasIns = document.getElementById("chkInsurance").checked;
+    const hasStartup = document.getElementById("chkStartup").checked;
+    const hasInvest = document.getElementById("chkInvest").checked;
+
+    // 통합고용세액공제 기준 연간 1인당 단가 (만원)
+    const youthUnit = isMetro ? 1450 : 1550;
+    const genUnit = isMetro ? 850 : 950;
+
+    // 1년 유지 최소 ~ 최대 2년 유지 보수적 추정
+    const empMin = youthCount * youthUnit + generalCount * genUnit;
+    const empMax = Math.round(empMin * 2.0);
+
+    // 사회보험료 세액공제 (만원/인)
+    const insMin = hasIns ? (youthCount * 220 + generalCount * 110) : 0;
+    const insMax = hasIns ? Math.round(insMin * 1.6) : 0;
+
+    // 창업감면/투자/R&D 추가 여지
+    let extraMin = 0, extraMax = 0;
+    if (hasStartup) { extraMin += 300; extraMax += 900; }
+    if (hasInvest) { extraMin += 250; extraMax += 800; }
+
+    let totalMin = Math.min(paidCap, empMin + insMin + extraMin);
+    let totalMax = Math.min(paidCap, empMax + insMax + extraMax);
+
+    if (totalMin === 0 && totalMax === 0) {
+      totalMin = Math.min(paidCap, 200);
+      totalMax = Math.min(paidCap, 600);
+    }
+    if (totalMax < totalMin) totalMax = totalMin;
+
+    lastEstimateText = totalMin === totalMax ? "약 " + fmtMan(totalMin) : "약 " + fmtMan(totalMin) + " ~ " + fmtMan(totalMax);
+
+    document.getElementById("resTag").textContent = selectedType + " · " + selectedRegion + " 기준";
+    document.getElementById("resRange").textContent = lastEstimateText;
+    document.getElementById("resHint").textContent =
+      "청년 등 " + youthCount + "명 · 일반 " + generalCount + "명 증가 / 최근 5년 납부세액 상한 반영";
+
+    document.getElementById("bdEmp").textContent = empMin > 0 ? fmtMan(empMin) + " ~ " + fmtMan(empMax) : "해당 없음";
+    document.getElementById("bdIns").textContent = insMin > 0 ? fmtMan(insMin) + " ~ " + fmtMan(insMax) : "해당 없음";
+    document.getElementById("bdExtra").textContent = extraMin > 0 ? fmtMan(extraMin) + " ~ " + fmtMan(extraMax) : "정밀 검토 시 확인";
+
+    goStep(3);
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
     const errEl = document.getElementById("formError");
-    errEl.style.display = "none";
+    errEl.classList.add("hidden");
 
     const ownerName = document.getElementById("ownerName").value.trim();
     const bizName = document.getElementById("bizName").value.trim();
-    const bizNo = document.getElementById("bizNo").value.trim();
     const phone = document.getElementById("phone").value.trim();
+    const bizNo = document.getElementById("bizNo").value.trim();
     const email = document.getElementById("email").value.trim();
     const industry = document.getElementById("industry").value;
     const refCode = document.getElementById("refCode").value.trim();
-    const consent = document.getElementById("consentCheck").checked;
 
     if (!ownerName || !bizName || !phone) {
-      errEl.textContent = "대표자 성함, 상호명, 휴대폰번호를 모두 입력해 주세요.";
-      errEl.style.display = "block";
+      errEl.textContent = "필수 항목(대표자 성함, 상호/병원명, 연락처)을 입력해 주세요.";
+      errEl.classList.remove("hidden");
       return;
     }
-    if (!consent) {
-      errEl.textContent = "개인정보 수집·이용 동의에 체크해 주세요.";
-      errEl.style.display = "block";
-      return;
-    }
-
-    const now = new Date();
-    const pad = n => String(n).padStart(2, "0");
-    const receiptNo = "FR-" + String(now.getFullYear()).slice(2) + pad(now.getMonth()+1) + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
 
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
     btn.textContent = "접수 중...";
 
+    const receiptNo = "FR-" + new Date().toISOString().slice(2, 10).replace(/-/g, "") + "-" + Math.floor(1000 + Math.random() * 9000);
+    const diagSummary = selectedRegion + " / 청년+" + youthCount + " 일반+" + generalCount + " / 예상: " + lastEstimateText;
+
     const payload = {
       receipt_no: receiptNo,
-      corp_type: state.corpType,
+      corp_type: selectedType + " (" + selectedRegion + ")",
       owner_name: ownerName,
       biz_name: bizName,
       biz_no: bizNo,
       phone: phone,
       email: email,
       industry: industry,
-      has_employees: state.hasEmployees,
+      has_employees: diagSummary,
       ref_code: refCode
     };
 
@@ -578,23 +918,22 @@
         await fetch(WEBHOOK_URL, {
           method: "POST",
           mode: "no-cors",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
       }
-
-      document.getElementById("resReceiptNo").textContent = receiptNo;
-      document.getElementById("resCorpType").textContent = state.corpType;
-      document.getElementById("resName").textContent = bizName + " · " + ownerName;
-      document.getElementById("resPhone").textContent = phone;
-      document.getElementById("resDetail").textContent = industry + " · " + state.hasEmployees;
-      goStep(3);
-    } catch (e) {
-      errEl.textContent = "전송 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
-      errEl.style.display = "block";
+      document.getElementById("doneNo").textContent = receiptNo;
+      document.getElementById("doneType").textContent = payload.corp_type;
+      document.getElementById("doneEst").textContent = lastEstimateText;
+      document.getElementById("doneName").textContent = bizName + " / " + ownerName;
+      document.getElementById("donePhone").textContent = phone;
+      goStep("done");
+    } catch (err) {
+      errEl.textContent = "접수 전송 중 일시적 오류가 발생했습니다. 010-4497-0602로 연락 부탁드립니다.";
+      errEl.classList.remove("hidden");
     } finally {
       btn.disabled = false;
-      btn.textContent = "무료 검토 신청하기";
+      btn.textContent = "무료 정밀 검토 신청";
     }
   }
 </script>
