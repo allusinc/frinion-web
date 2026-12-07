@@ -202,7 +202,9 @@ export default {
         return json({
           ok: result.Status === "OK" && Boolean(result.ResultData),
           status: result.Status,
+          errorCode: result.ErrorCode,
           message: result.Message,
+          errorLog: result.ErrorLog,
           targetMessage: result.TargetMessage,
           auth: result.ResultData || null
         });
