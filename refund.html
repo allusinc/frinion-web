@@ -1230,6 +1230,8 @@
         if (el) el.classList.add("hidden");
       });
     } else {
+      // 시뮬레이터 신청에 앞서 조회한 상세 내역이 섮이지 않도록 비운다.
+      lastLiveDetail = null;
       goStep(1);
     }
   }

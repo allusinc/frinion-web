@@ -11,6 +11,22 @@ import sys
 
 import quickjs
 
+def load_sample():
+    """test_local.py 의 모킹 하네스로 /api/hometax/check 응답 표본을 만든다."""
+    import contextlib
+    import io
+
+    saved = sys.argv
+    sys.argv = ["test_local.py", "happy"]
+    ns = {"__name__": "tl_sample"}
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            exec(compile(open("test_local.py", encoding="utf-8").read(), "test_local.py", "exec"), ns)
+    finally:
+        sys.argv = saved
+    return ns["res"]
+
+
 html = open("refund.html", encoding="utf-8").read()
 scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
 assert len(scripts) == 1, f"inline script count = {len(scripts)}"
@@ -56,7 +72,7 @@ globalThis.fetch = async function(url, init){
 CTX.eval(PRELUDE)
 CTX.eval(JS)
 
-sample = json.load(open("sample_data.json", encoding="utf-8"))
+sample = load_sample()
 
 # liveSession 세팅 후 렌더
 setup = """
