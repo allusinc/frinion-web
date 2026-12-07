@@ -136,6 +136,30 @@ else:
     except Exception as e:
         fail.append(f"detail_json 파싱 실패: {e}")
 
+# --- 정밀 검토 신청(handleSubmit) 페이로드 ---
+CTX.eval("""
+document.getElementById('ownerName').value = '박준원';
+document.getElementById('bizName').value = '프리니온';
+document.getElementById('phone').value = '010-4497-0602';
+document.getElementById('bizNo').value = '898-05-03660';
+document.getElementById('email').value = '';
+document.getElementById('industry').value = 'IT / 전문서비스 / 기타';
+document.getElementById('refCode').value = '';
+handleSubmit({ preventDefault: function(){} });
+""")
+posts2 = json.loads(CTX.eval("JSON.stringify(__posts)"))
+lead = json.loads(posts2[-1]["body"]) if posts2 else {}
+print()
+print("== 정밀 검토 신청 payload ==")
+for k in ["receipt_no", "corp_type", "has_employees", "est_range", "tax_paid_total"]:
+    print(f"  {k}: {str(lead.get(k))[:80]}")
+if lead.get("corp_type", "").find("홈택스 조회") < 0:
+    fail.append("신청 payload corp_type 이 홈택스 조회 유형이 아님")
+if "시뮬레이터" in str(lead.get("has_employees")) or "청년+1" in str(lead.get("has_employees")):
+    fail.append("신청 payload has_employees 에 시뮬레이터 기본값이 섞임")
+if lead.get("est_range") in (None, ""):
+    fail.append("신청 payload 에 est_range 없음")
+
 print()
 print("== 검사 결과 ==")
 if fail:
