@@ -190,12 +190,14 @@ export default {
         const result = await callTilko(
           env.TILKO_API_KEY,
           "/api/v2.0/HometaxSimpleAuth/SimpleAuthRequest",
-          async (aesKey) => encryptObjectFields({
+          async (aesKey) => ({
             PrivateAuthType: String(body.authType ?? "0"),
-            UserName: body.userName,
-            BirthDate: String(body.birthDate || "").replace(/[^0-9]/g, ""),
-            UserCellphoneNumber: String(body.phone || "").replace(/[^0-9]/g, "")
-          }, aesKey)
+            ...(await encryptObjectFields({
+              UserName: body.userName,
+              BirthDate: String(body.birthDate || "").replace(/[^0-9]/g, ""),
+              UserCellphoneNumber: String(body.phone || "").replace(/[^0-9]/g, "")
+            }, aesKey))
+          })
         );
         return json({
           ok: result.Status === "OK" && Boolean(result.ResultData),
@@ -226,18 +228,31 @@ export default {
           ReqTxId: body.reqTxId
         };
 
+        const buildAuth = async (aesKey) => ({
+          PrivateAuthType: String(body.authType ?? "0"),
+          ...(await encryptObjectFields({
+            UserName: authRaw.UserName,
+            BirthDate: authRaw.BirthDate,
+            UserCellphoneNumber: authRaw.UserCellphoneNumber,
+            Token: authRaw.Token,
+            CxId: authRaw.CxId,
+            TxId: authRaw.TxId,
+            ReqTxId: authRaw.ReqTxId
+          }, aesKey))
+        });
+
         // 1. Check simple-auth completion
         const checkRes = await callTilko(
           env.TILKO_API_KEY,
           "/api/v2.0/HometaxSimpleAuth/LoginCheck",
-          async (aesKey) => ({ Auth: await encryptObjectFields(authRaw, aesKey) })
+          async (aesKey) => ({ Auth: await buildAuth(aesKey) })
         );
 
         if (checkRes.Status !== "OK" || checkRes.Result !== true) {
           return json({
             ok: false,
             authenticated: false,
-            message: checkRes.TargetMessage || checkRes.Message || "모바일 앱에서 인증을 완료한 뒤 다시 눌러 주세요."
+            message: checkRes.TargetMessage || checkRes.Message || "아직 인증이 완료되지 않았습니다. 모바일 앱에서 인증을 완료한 뒤 다시 눌러 주세요."
           });
         }
 
@@ -249,13 +264,13 @@ export default {
           callTilko(
             env.TILKO_API_KEY,
             "/api/v2.0/HometaxSimpleAuth/MyBizInfo",
-            async (aesKey) => ({ Auth: await encryptObjectFields(authRaw, aesKey) })
+            async (aesKey) => ({ Auth: await buildAuth(aesKey) })
           ).catch((e) => ({ Status: "ERROR", Message: e.message })),
           callTilko(
             env.TILKO_API_KEY,
             "/api/v1.0/hometaxsimpleauth/uternaaz110/jonghabsodeugse/singo",
             async (aesKey) => ({
-              Auth: await encryptObjectFields(authRaw, aesKey),
+              Auth: await buildAuth(aesKey),
               StartDate: fiveYearsAgo,
               EndDate: today
             })
