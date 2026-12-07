@@ -39,7 +39,7 @@
 
 const TILKO_BASE = "https://api.tilko.net";
 const YEARS_BACK = 5;
-const WORKER_VERSION = "2026-12-08.2";
+const WORKER_VERSION = "2026-12-08.3";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
