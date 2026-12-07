@@ -502,6 +502,7 @@ async function collectHometax(session, body, bizNo) {
     errorCode: r.res?.ErrorCode ?? null,
     message: cleanMessage(r.res?.TargetMessage || r.res?.Message) || null,
     attempts: r.attempts,
+    skipped: Boolean(r.skipped),
     keys: r.sampleKeys
   }));
 
@@ -559,13 +560,14 @@ function isRetryable(res) {
 /** 실패 사유를 화면 문구로 정리 */
 function buildHometaxNotes(diagnostics, { nowYear }) {
   const notes = [];
-  const hard = diagnostics.filter((d) => !d.ok && !d.optional);
-  const soft = diagnostics.filter((d) => !d.ok && d.optional);
+  const hard = diagnostics.filter((d) => !d.ok && !d.optional && !d.skipped);
+  const soft = diagnostics.filter((d) => !d.ok && d.optional && !d.skipped);
+  const skipped = diagnostics.filter((d) => d.skipped);
 
   if (hard.length) {
     const required = diagnostics.filter((d) => !d.optional);
     const authFail = hard.filter((d) => /토큰 검증 실패|인증이 완료되지|세션이 만료/.test(String(d.message || "")));
-    if (authFail.length === hard.length && hard.length === required.length) {
+    if (authFail.length === hard.length && authFail.length > 0) {
       notes.push("홈택스 간편인증 세션이 만료되어 자료를 가져오지 못했습니다. 인증을 다시 요청한 뒤 조회해 주세요.");
     } else {
       notes.push(`자료 ${hard.length}건을 가져오지 못했습니다. 아래 '조회 진단'에서 API별 사유를 확인할 수 있습니다.`);
@@ -594,9 +596,13 @@ function buildHometaxNotes(diagnostics, { nowYear }) {
   }
 
   const payroll = diagnostics.find((d) => d.key === "payroll");
-  if (payroll && !payroll.ok) {
+  if (payroll && !payroll.ok && !payroll.skipped) {
     if (payroll.http === 404) notes.push("지급명세서 제출내역 API는 이 계정에서 열려 있지 않습니다(HTTP 404). 필요하면 틸코 고객센터(1670-2822)에 문의하세요.");
     else if (payroll.message) notes.push("지급명세서 제출내역 조회 실패: " + payroll.message);
+  }
+
+  if (skipped.length) {
+    notes.push(`간편인증 오류가 반복되어 남은 조회 ${skipped.length}건은 실행하지 않았습니다(포인트 소모 방지).`);
   }
 
   if (!notes.length && !diagnostics.some((d) => d.ok)) {
@@ -613,6 +619,8 @@ function buildHometaxNotes(diagnostics, { nowYear }) {
 async function runHometaxJobs(session, body, bizEnc, jobs, concurrency = 3) {
   const results = new Array(jobs.length);
   let cursor = 0;
+  let authErrors = 0; // 연속 인증 실패 횟수 (틸코는 실패 호출도 과금하므로 조기 중단)
+  let aborted = false;
 
   const runOne = async (job) => {
     let payload;
@@ -634,6 +642,12 @@ async function runHometaxJobs(session, body, bizEnc, jobs, concurrency = 3) {
       if (i === 2 || !isRetryable(res)) break;
       await sleep(500 + Math.floor(Math.random() * 400));
     }
+    if (res?.Status !== "OK" && /토큰 검증 실패|인증이 완료되지|세션이 만료/.test(String(res?.Message || res?.TargetMessage || ""))) {
+      authErrors += 1;
+      if (authErrors >= 3) aborted = true;
+    } else if (res?.Status === "OK") {
+      authErrors = 0;
+    }
     let sampleKeys = null;
     if (res?.Status === "OK") {
       const rows = findArray(res);
@@ -646,7 +660,17 @@ async function runHometaxJobs(session, body, bizEnc, jobs, concurrency = 3) {
     for (;;) {
       const idx = cursor++;
       if (idx >= jobs.length) return;
-      results[idx] = await runOne(jobs[idx]);
+      const job = jobs[idx];
+      if (aborted) {
+        results[idx] = {
+          job,
+          res: { Status: "SKIPPED", Message: "간편인증 실패가 반복되어 나머지 조회를 생략했습니다(포인트 보호)." },
+          attempts: 0,
+          skipped: true
+        };
+        continue;
+      }
+      results[idx] = await runOne(job);
     }
   });
   await Promise.all(workers);

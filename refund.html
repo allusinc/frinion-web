@@ -1436,10 +1436,11 @@
 
     // API별 실제 응답(Status/ErrorCode/Message)을 접이식으로 노출
     const diags = Array.isArray(d.diagnostics) ? d.diagnostics : [];
-    const diagFail = diags.filter((x) => !x.ok && !x.optional);
+    const diagFail = diags.filter((x) => !x.ok && !x.optional && !x.skipped);
+    const diagSkipped = diags.filter((x) => x.skipped).length;
     const diagHtml = diagFail.length
       ? `<details class="diag-box" style="margin-top:10px;">
-           <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);">조회 진단 · 실패 ${diagFail.length}건 (눌러서 확인)</summary>
+           <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--navy);">조회 진단 · 실패 ${diagFail.length}건${diagSkipped ? ` · 미실행 ${diagSkipped}건` : ""} (눌러서 확인)</summary>
            <div style="margin-top:6px;">
              ${diagFail.map((x) => `<div style="font-size:11px;color:#475569;padding:5px 0;border-bottom:1px dashed var(--border);">
                <div><strong>${esc(x.label)}</strong> · ${esc(x.status || "응답없음")}${x.errorCode ? ` · 코드 ${esc(x.errorCode)}` : ""}${x.http && x.http !== 200 ? ` · HTTP ${esc(x.http)}` : ""}${x.attempts > 1 ? ` · 재시도 ${esc(x.attempts)}회` : ""}</div>
