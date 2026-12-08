@@ -192,6 +192,35 @@ h3 { margin-bottom: 10px; font-size: 1.14rem; letter-spacing: -.02em; font-weigh
 .track li { padding: 11px 0 11px 18px; border-top: 1px solid rgba(180, 210, 236, .16); font-size: .94rem; color: #e6eff8; position: relative; }
 .track li::before { content: ""; position: absolute; left: 0; top: 1.32em; width: 7px; height: 7px; border: 1px solid #7fa8cd; }
 
+/* ---------- pharma partners ---------- */
+.pharma-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; margin-bottom: 32px; }
+.pharma-head .lead { max-width: 62ch; }
+.pharma-head strong { color: var(--navy); }
+.pharma-count { margin: 0; display: grid; justify-items: end; font: 800 clamp(2.4rem, 4vw, 3.2rem)/1 "Helvetica Neue", Arial, sans-serif; color: var(--navy); letter-spacing: -.03em; }
+.pharma-count small { margin-top: 7px; font: 700 .66rem/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .2em; color: var(--accent); }
+.pharma-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.pharma-grid li {
+  background: #fff;
+  padding: 13px 10px;
+  text-align: center;
+  font-size: .9rem;
+  font-weight: 650;
+  color: #2a3f57;
+  letter-spacing: -.01em;
+  word-break: keep-all;
+  transition: color .18s ease, background .18s ease;
+}
+.pharma-grid li:hover { color: var(--navy); background: #fbfdff; }
+
 /* ---------- process ---------- */
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
 .steps li { position: relative; padding: 30px 26px 6px 0; }
@@ -244,6 +273,9 @@ footer { border-top: 1px solid var(--line); padding-block: 34px 40px; color: var
   .split { grid-template-columns: 1fr; gap: 22px; }
   .cards.three { grid-template-columns: 1fr; }
   .compliance-layout, .contact { grid-template-columns: 1fr; }
+  .pharma-head { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .pharma-count { justify-items: start; }
+  .pharma-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   .steps li { padding-top: 26px; padding-bottom: 22px; }
   .footer small { margin-left: 0; }
@@ -265,6 +297,8 @@ footer { border-top: 1px solid var(--line); padding-block: 34px 40px; color: var
   h1 { font-size: clamp(1.95rem, 8.4vw, 2.5rem); }
   h2 { margin-bottom: 26px; }
   .coverage { padding: 24px 22px; }
+  .pharma-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pharma-grid li { padding: 11px 8px; font-size: .86rem; }
   .steps { grid-template-columns: 1fr; }
   .steps li { padding-right: 0; }
   .button { width: 100%; gap: 16px; padding-inline: 16px; }
