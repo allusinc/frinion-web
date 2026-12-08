@@ -201,28 +201,24 @@ h3 { margin-bottom: 10px; font-size: 1.14rem; letter-spacing: -.02em; font-weigh
 .pharma-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0;
+  gap: 12px;
   margin: 0;
   padding: 0;
   list-style: none;
-  background: #fff;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
 }
 .pharma-grid li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 5 / 2;
+  padding: 14px 12px;
   background: #fff;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  padding: 13px 10px;
-  text-align: center;
-  font-size: .9rem;
-  font-weight: 650;
-  color: #2a3f57;
-  letter-spacing: -.01em;
-  word-break: keep-all;
-  transition: color .18s ease, background .18s ease;
+  border: 1px solid var(--line);
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
 }
-.pharma-grid li:hover { color: var(--navy); background: #fbfdff; }
+.pharma-grid li:hover { border-color: var(--accent-soft); box-shadow: 0 10px 24px rgba(10, 24, 48, .07); transform: translateY(-2px); }
+.pharma-grid img { width: 100%; height: auto; max-height: 100%; object-fit: contain; filter: saturate(.96); }
+.pharma-grid li:hover img { filter: none; }
 
 /* ---------- process ---------- */
 .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
@@ -278,7 +274,7 @@ footer { border-top: 1px solid var(--line); padding-block: 34px 40px; color: var
   .compliance-layout, .contact { grid-template-columns: 1fr; }
   .pharma-head { flex-direction: column; align-items: flex-start; gap: 18px; }
   .pharma-count { justify-items: start; }
-  .pharma-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pharma-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   .steps li { padding-top: 26px; padding-bottom: 22px; }
   .footer small { margin-left: 0; }
@@ -300,13 +296,16 @@ footer { border-top: 1px solid var(--line); padding-block: 34px 40px; color: var
   h1 { font-size: clamp(1.95rem, 8.4vw, 2.5rem); }
   h2 { margin-bottom: 26px; }
   .coverage { padding: 24px 22px; }
-  .pharma-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pharma-grid li { padding: 11px 8px; font-size: .86rem; }
+  .pharma-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .pharma-grid li { padding: 10px 8px; }
   .steps { grid-template-columns: 1fr; }
   .steps li { padding-right: 0; }
   .button { width: 100%; gap: 16px; padding-inline: 16px; }
   .actions .button { width: auto; flex: 1 1 148px; }
   address a { font-size: 1rem; }
+}
+@media (max-width: 460px) {
+  .pharma-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

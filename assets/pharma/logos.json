@@ -1,0 +1,314 @@
+[
+ {
+  "name": "건일바이오팜",
+  "file": "logo-02.jpg"
+ },
+ {
+  "name": "경동제약",
+  "file": "logo-50.jpg"
+ },
+ {
+  "name": "경보제약",
+  "file": "logo-26.jpg"
+ },
+ {
+  "name": "고려제약",
+  "file": "logo-03.jpg"
+ },
+ {
+  "name": "구주제약",
+  "file": "logo-04.jpg"
+ },
+ {
+  "name": "국제약품",
+  "file": "logo-51.jpg"
+ },
+ {
+  "name": "다산제약",
+  "file": "logo-27.jpg"
+ },
+ {
+  "name": "대우제약",
+  "file": "logo-52.jpg"
+ },
+ {
+  "name": "대웅바이오",
+  "file": "logo-05.jpg"
+ },
+ {
+  "name": "대원바이오텍",
+  "file": "logo-28.jpg"
+ },
+ {
+  "name": "대원제약",
+  "file": "logo-29.jpg"
+ },
+ {
+  "name": "대한뉴팜",
+  "file": "logo-53.jpg"
+ },
+ {
+  "name": "대화제약",
+  "file": "logo-54.jpg"
+ },
+ {
+  "name": "동광제약",
+  "file": "logo-30.jpg"
+ },
+ {
+  "name": "동국제약",
+  "file": "logo-56.jpg"
+ },
+ {
+  "name": "동성제약",
+  "file": "logo-06.jpg"
+ },
+ {
+  "name": "라이징파마",
+  "file": "logo-07.jpg"
+ },
+ {
+  "name": "라이트팜텍",
+  "file": "logo-31.jpg"
+ },
+ {
+  "name": "마더스제약",
+  "file": "logo-33.jpg"
+ },
+ {
+  "name": "맥널티",
+  "file": "logo-34.jpg"
+ },
+ {
+  "name": "메디카코리아",
+  "file": "logo-57.jpg"
+ },
+ {
+  "name": "명문제약",
+  "file": "logo-58.jpg"
+ },
+ {
+  "name": "바이넥스",
+  "file": "logo-08.jpg"
+ },
+ {
+  "name": "보령바이오파마",
+  "file": "logo-35.jpg"
+ },
+ {
+  "name": "보령컨슈머헬스케어",
+  "file": "logo-59.jpg"
+ },
+ {
+  "name": "비보존제약",
+  "file": "logo-36.jpg"
+ },
+ {
+  "name": "삼성제약",
+  "file": "logo-09.jpg"
+ },
+ {
+  "name": "삼익제약",
+  "file": "logo-37.jpg"
+ },
+ {
+  "name": "서울파마",
+  "file": "logo-60.jpg"
+ },
+ {
+  "name": "셀트리온제약",
+  "file": "logo-10.jpg"
+ },
+ {
+  "name": "신양제약",
+  "file": "logo-45.jpg"
+ },
+ {
+  "name": "신일제약",
+  "file": "logo-11.jpg"
+ },
+ {
+  "name": "아주약품",
+  "file": "logo-12.jpg"
+ },
+ {
+  "name": "안국뉴팜",
+  "file": "logo-61.jpg"
+ },
+ {
+  "name": "안국약품",
+  "file": "logo-62.jpg"
+ },
+ {
+  "name": "알리코제약",
+  "file": "logo-38.jpg"
+ },
+ {
+  "name": "에이치엘비제약",
+  "file": "logo-01.jpg"
+ },
+ {
+  "name": "에이프로젠",
+  "file": "logo-13.jpg"
+ },
+ {
+  "name": "영일제약",
+  "file": "logo-63.jpg"
+ },
+ {
+  "name": "영진약품",
+  "file": "logo-39.jpg"
+ },
+ {
+  "name": "오스코리아제약",
+  "file": "logo-64.jpg"
+ },
+ {
+  "name": "오스틴제약",
+  "file": "logo-65.jpg"
+ },
+ {
+  "name": "오젠",
+  "file": "logo-79.jpg"
+ },
+ {
+  "name": "옵투스제약",
+  "file": "logo-80.jpg"
+ },
+ {
+  "name": "위더스제약",
+  "file": "logo-66.jpg"
+ },
+ {
+  "name": "유나이티드제약",
+  "file": "logo-40.jpg"
+ },
+ {
+  "name": "이든파마",
+  "file": "logo-41.jpg"
+ },
+ {
+  "name": "일성아이에스",
+  "file": "logo-42.jpg"
+ },
+ {
+  "name": "일화",
+  "file": "logo-67.jpg"
+ },
+ {
+  "name": "제뉴원사이언스",
+  "file": "logo-43.jpg"
+ },
+ {
+  "name": "제뉴파마",
+  "file": "logo-44.jpg"
+ },
+ {
+  "name": "제일앤파트너스",
+  "file": "logo-15.jpg"
+ },
+ {
+  "name": "제일약품",
+  "file": "logo-16.jpg"
+ },
+ {
+  "name": "지엘팜텍",
+  "file": "logo-68.jpg"
+ },
+ {
+  "name": "코오롱제약",
+  "file": "logo-19.jpg"
+ },
+ {
+  "name": "킵스바이오파마",
+  "file": "logo-20.jpg"
+ },
+ {
+  "name": "테라젠이텍스",
+  "file": "logo-46.jpg"
+ },
+ {
+  "name": "파마사이언스코리아",
+  "file": "logo-21.jpg"
+ },
+ {
+  "name": "팜젠사이언스",
+  "file": "logo-22.jpg"
+ },
+ {
+  "name": "한국비엔씨",
+  "file": "logo-78.jpg"
+ },
+ {
+  "name": "한국파마",
+  "file": "logo-70.jpg"
+ },
+ {
+  "name": "한국피엠지제약",
+  "file": "logo-72.jpg"
+ },
+ {
+  "name": "한국휴텍스제약",
+  "file": "logo-23.jpg"
+ },
+ {
+  "name": "한올바이오파마",
+  "file": "logo-47.jpg"
+ },
+ {
+  "name": "한풍제약",
+  "file": "logo-73.jpg"
+ },
+ {
+  "name": "한화제약",
+  "file": "logo-74.jpg"
+ },
+ {
+  "name": "화이트생명과학",
+  "file": "logo-48.jpg"
+ },
+ {
+  "name": "휴온스",
+  "file": "logo-76.jpg"
+ },
+ {
+  "name": "휴온스메디텍",
+  "file": "logo-77.jpg"
+ },
+ {
+  "name": "휴온스생명과학",
+  "file": "logo-24.jpg"
+ },
+ {
+  "name": "CMG제약",
+  "file": "logo-25.jpg"
+ },
+ {
+  "name": "CTC바이오",
+  "file": "logo-49.jpg"
+ },
+ {
+  "name": "JW신약",
+  "file": "logo-17.jpg"
+ },
+ {
+  "name": "JW중외제약",
+  "file": "logo-18.jpg"
+ },
+ {
+  "name": "LOHAS",
+  "file": "logo-32.jpg"
+ },
+ {
+  "name": "NUVIST",
+  "file": "logo-75.jpg"
+ },
+ {
+  "name": "Pharma King",
+  "file": "logo-69.jpg"
+ },
+ {
+  "name": "Prime",
+  "file": "logo-71.jpg"
+ }
+]
