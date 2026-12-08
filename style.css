@@ -201,15 +201,18 @@ h3 { margin-bottom: 10px; font-size: 1.14rem; letter-spacing: -.02em; font-weigh
 .pharma-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--line);
-  border: 1px solid var(--line);
+  background: #fff;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 .pharma-grid li {
   background: #fff;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   padding: 13px 10px;
   text-align: center;
   font-size: .9rem;
