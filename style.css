@@ -14,7 +14,7 @@
   -webkit-text-size-adjust: 100%;
 }
 * { box-sizing: border-box; }
-html { scroll-padding-top: 96px; scroll-behavior: smooth; }
+html { scroll-padding-top: 76px; scroll-behavior: smooth; }
 body {
   margin: 0;
   color: var(--ink);
