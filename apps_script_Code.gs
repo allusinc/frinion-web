@@ -2,18 +2,29 @@
  * 프리니온 경정청구 접수현황 — 접수 저장 + 내부 알림
  * 2026-12-08 개편: A~K 기본 접수 정보 + L~Y 상세 세액·신고 내역 저장
  *  · 홈페이지 고객 화면에는 상세 내역을 노출하지 않고, 시트·메일로만 남긴다.
- *  · 프론트(refund.html)가 보내는 JSON 필드
- *    est_range, est_min, est_max, sales_total, purchase_total, cash_sales, cash_purchase,
- *    tax_paid_total, napbu_income, napbu_vat, napbu_wht, years_detail, help_detail,
- *    workers_detail, status_detail, detail_json
+ * · 프론트(refund.html)가 보내는 JSON 필드
+ *   est_range, est_min, est_max, sales_total, purchase_total, cash_sales, cash_purchase,
+ *   tax_paid_total, napbu_income, napbu_vat, napbu_wht, years_detail, help_detail,
+ *   workers_detail, status_detail, detail_json
  *  · dry_run: true 로 호출하면 시트에 쓰지 않고 기록될 행/메일 본문만 돌려준다(배포 확인용).
+ *
+ * 2026-12-09 추가: Z~AB 사업자 상태 열
+ *  · 폐업 사업장도 경정청구 대상이라 조회한 사업자의 상태(계속/휴업/폐업)와 폐업일을 따로 남긴다.
+ *  · biz_status(사업자상태) / biz_closed_date(폐업일자) / biz_status_detail(홈택스 원문 필드)
+ *  · 폐업 건은 유형·메일 제목에 [폐업사업장] 을 붙여 한눈에 구분한다.
+ *  · no_mail: true 로 호출하면 시트에만 저장하고 메일은 보내지 않는다(배포 점검용).
  */
 var HEADERS_DETAIL = [
   "예상환급구간", "최근5년매출합계", "최근5년매입합계", "현금영수증매출", "현금영수증매입",
   "납부세액합계", "종합소득세납부서", "부가가치세납부서", "원천세납부서", "연도별상세",
-  "신고도움·기장의무", "근로자인원", "조회상태·진단", "상세데이터(JSON)"
+  "신고도움·기장의무", "근로자인원", "조회상태·진단", "상세데이터(JSON)",
+  "사업자상태", "폐업일자", "사업자상태 원문"
 ];
 var MAIL_TO = "juneonepark@gmail.com,frinion22@gmail.com";
+
+function isClosedBiz(d) {
+  return /폐업/.test(String((d && d.biz_status) || ""));
+}
 
 function doPost(e) {
   var data = {};
@@ -31,8 +42,10 @@ function doPost(e) {
 
   ensureDetailHeader(sheet);
   sheet.appendRow(row);
-  try { MailApp.sendEmail(MAIL_TO, subject, body); } catch (err) { /* 메일 실패해도 저장은 유지 */ }
-  return json({ ok: true, saved: true });
+  if (!data.no_mail) {
+    try { MailApp.sendEmail(MAIL_TO, subject, body); } catch (err) { /* 메일 실패해도 저장은 유지 */ }
+  }
+  return json({ ok: true, saved: true, row: row.length, closed: isClosedBiz(data), no_mail: !!data.no_mail });
 }
 
 function doGet(e) {
@@ -72,13 +85,17 @@ function buildRow(d) {
     d.help_detail || "",
     d.workers_detail || "",
     d.status_detail || "",
-    d.detail_json || ""
+    d.detail_json || "",
+    d.biz_status || "",
+    d.biz_closed_date || "",
+    d.biz_status_detail || ""
   ];
 }
 
 function buildSubject(d) {
   var tail = d.est_range ? " · " + d.est_range : "";
-  return "[프리니온 경정청구] " + (d.biz_name || "신규 접수") + " (" + (d.owner_name || "") + ")" + tail;
+  var tag = isClosedBiz(d) ? "[폐업사업장] " : "";
+  return tag + "[프리니온 경정청구] " + (d.biz_name || "신규 접수") + " (" + (d.owner_name || "") + ")" + tail;
 }
 
 function buildBody(d, now) {
@@ -88,6 +105,8 @@ function buildBody(d, now) {
     if (isNaN(n) || n === 0) return "-";
     return n.toLocaleString("ko-KR") + "원";
   };
+  var bizStatusLine = "- 사업자 상태: " + (d.biz_status || "미확인") +
+    (d.biz_closed_date ? " (폐업일 " + d.biz_closed_date + ")" : "") + nl;
   var out =
     "[프리니온 경정청구 접수]" + nl + nl +
     "■ 접수 정보" + nl +
@@ -97,10 +116,14 @@ function buildBody(d, now) {
     "- 대표자: " + (d.owner_name || "") + nl +
     "- 연락처: " + (d.phone || "") + nl +
     "- 사업자번호: " + (d.biz_no || "-") + nl +
+    bizStatusLine +
+    (isClosedBiz(d) ? "※ 폐업 사업장 건입니다 — 과거 귀속분 경정청구 대상인지 확인하세요." + nl : "") +
     "- 이메일/주소: " + (d.email || "-") + nl +
     "- 업종/주민번호: " + (d.industry || "-") + nl +
     "- 직원여부/메모: " + (d.has_employees || "-") + nl +
     "- 담당자코드: " + (d.ref_code || "-") + nl + nl;
+
+  if (d.biz_status_detail) out += "- 사업자상태 원문(홈택스): " + d.biz_status_detail + nl + nl;
 
   if (d.est_range || d.detail_json) {
     out +=
@@ -132,6 +155,15 @@ function ensureDetailHeader(sheet) {
   }
   if (sheet.getRange(1, 12).getValue() === "") {
     sheet.getRange(1, 12, 1, HEADERS_DETAIL.length).setValues([HEADERS_DETAIL]);
+    return;
+  }
+  // 나중에 뒤에 붙인 열(Z~ 사업자상태 등)은 비어 있을 때만 채운다 — 기존 열은 건드리지 않는다.
+  var width = Math.max(sheet.getLastColumn(), 11 + HEADERS_DETAIL.length);
+  var headerRow = sheet.getRange(1, 12, 1, width - 11).getValues()[0];
+  for (var i = 0; i < HEADERS_DETAIL.length; i++) {
+    if (String(headerRow[i] || "") === "") {
+      sheet.getRange(1, 12 + i).setValue(HEADERS_DETAIL[i]);
+    }
   }
 }
 
