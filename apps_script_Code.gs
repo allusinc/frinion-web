@@ -21,17 +21,69 @@ var HEADERS_DETAIL = [
   "사업자상태", "폐업일자", "사업자상태 원문"
 ];
 var MAIL_TO = "juneonepark@gmail.com,frinion22@gmail.com";
+var GN_SHEET_ID = "1LtcCJcI1uHJR23ofdFOrX333ZsnfBVAFNgQgj8v44nE";
+var GN_MAIL_TO = "juneonepark@gmail.com,frinion22@gmail.com,xavi4884@gmail.com";
 
 function isClosedBiz(d) {
   return /폐업/.test(String((d && d.biz_status) || ""));
+}
+
+function handleGnPartnersConsult(data, now) {
+  var receiptNo = data.receipt_no || ("GN-" + Utilities.formatDate(new Date(), "Asia/Seoul", "yyMMdd-HHmmss"));
+  var row = [
+    now,
+    receiptNo,
+    data.consult_type || "",
+    data.owner_name || "",
+    data.biz_name || "",
+    data.phone || "",
+    data.region || "",
+    data.interest || "",
+    data.inquiry || "",
+    "접수완료"
+  ];
+  var nl = "\n";
+  var subject = "[GN Partners 상담신청] [" + (data.consult_type || "일반") + "] " +
+    (data.owner_name || "신규") + (data.biz_name ? " · " + data.biz_name : "");
+  var body =
+    "[GN Partners 온라인 상담 신청]" + nl + nl +
+    "- 접수번호: " + receiptNo + nl +
+    "- 구분: " + (data.consult_type || "-") + nl +
+    "- 성함: " + (data.owner_name || "-") + nl +
+    "- 상호/병원명: " + (data.biz_name || "-") + nl +
+    "- 연락처: " + (data.phone || "-") + nl +
+    "- 지역: " + (data.region || "-") + nl +
+    "- 관심분야: " + (data.interest || "-") + nl +
+    "- 문의내용: " + (data.inquiry || "-") + nl + nl +
+    "접수일시: " + now + nl +
+    "시트 바로가기: https://docs.google.com/spreadsheets/d/" + GN_SHEET_ID + "/edit";
+
+  if (data.dry_run) {
+    return json({ ok: true, dry_run: true, source: "gn_partners", receipt_no: receiptNo, row: row, subject: subject, mail_body: body });
+  }
+
+  var ss = SpreadsheetApp.openById(GN_SHEET_ID);
+  var sheet = ss.getSheets()[0];
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["접수일시", "접수번호", "컨설팅구분", "성함", "상호/병원명", "연락처", "지역", "관심분야", "문의내용", "상태"]);
+  }
+  sheet.appendRow(row);
+  if (!data.no_mail) {
+    try { MailApp.sendEmail(GN_MAIL_TO, subject, body); } catch (err) { /* 메일 실패해도 저장 유지 */ }
+  }
+  return json({ ok: true, saved: true, source: "gn_partners", receipt_no: receiptNo, no_mail: !!data.no_mail });
 }
 
 function doPost(e) {
   var data = {};
   try { data = JSON.parse((e && e.postData && e.postData.contents) || "{}"); } catch (err) { data = {}; }
 
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var now = Utilities.formatDate(new Date(), "Asia/Seoul", "yyyy-MM-dd HH:mm:ss");
+  if (data.source === "gn_partners") {
+    return handleGnPartnersConsult(data, now);
+  }
+
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
   var row = [now].concat(buildRow(data));
   var subject = buildSubject(data);
   var body = buildBody(data, now);
