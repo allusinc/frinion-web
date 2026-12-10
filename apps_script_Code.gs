@@ -19,15 +19,9 @@
  *  · 헤더는 1행 그대로 두고, 새 행만 2행에 끼워 넣어 아래 기존 행은 한 칸씩 밀린다.
  */
 
-/** 새 행을 헤더(1행) 바로 아래 2행에 삽입한다 — 최신 접수가 항상 맨 위. */
-function insertNewRow(sheet, row) {
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(row); // 완전히 빈 시트면 그 행이 1행이 된다(헤더는 호출부에서 먼저 넣는다).
-    return;
-  }
-  sheet.insertRowBefore(2);
-  sheet.getRange(2, 1, 1, row.length).setValues([row]);
-}
+/** 새 행을 헤더(1행) 바로 아래 2행에 삽입한다 — 최신 접수가 항상 맨 위.
+ *  (저장소 파일과 실제 배포본을 같게 유지하려면 이 함수는 한 줄 형태 그대로 둔다.) */
+function insertNewRow(sheet,row){sheet.insertRowBefore(2);sheet.getRange(2,1,1,row.length).setValues([row]);}
 
 var HEADERS_DETAIL = [
   "예상환급구간", "최근5년매출합계", "최근5년매입합계", "현금영수증매출", "현금영수증매입",
