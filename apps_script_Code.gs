@@ -17,6 +17,13 @@
  * 2026-12-10 변경: 최신 접수가 항상 맨 위(2행)에 오도록 저장 방식을 바꿨다.
  *  · 기존 appendRow 는 맨 아래에 쌓여 오래된 순서로 보였다 → insertRowBefore(2) 후 2행에 쓴다.
  *  · 헤더는 1행 그대로 두고, 새 행만 2행에 끼워 넣어 아래 기존 행은 한 칸씩 밀린다.
+ *
+ * 2026-12-10 밤 변경(프론트 build 2026-12-10.8): 시트에는 업무에 쓰는 값만 남긴다.
+ *  · 업종/주민등록번호 → 업종 (프론트가 주민등록번호를 보내지 않는다)
+ *  · 상세데이터(JSON) 는 비운다 → Y열 이름을 비고 로 두고 값은 쓰지 않는다
+ *  · 조회상태·진단은 "조회 6/17 성공 · 실패 1건" 같은 한 줄 요약(프론트에서 정리해 보낸다)
+ *  · 메일 본문의 "업종/주민번호" 표기와 "JSON은 Y열에 저장" 안내를 없앴다.
+ *  ※ 실제 배포본은 이 파일을 붙여넣어야 반영된다(시트 저장 자체는 그대로 동작).
  */
 
 /** 새 행을 헤더(1행) 바로 아래 2행에 삽입한다 — 최신 접수가 항상 맨 위.
@@ -26,7 +33,7 @@ function insertNewRow(sheet,row){sheet.insertRowBefore(2);sheet.getRange(2,1,1,r
 var HEADERS_DETAIL = [
   "예상환급구간", "최근5년매출합계", "최근5년매입합계", "현금영수증매출", "현금영수증매입",
   "납부세액합계", "종합소득세납부서", "부가가치세납부서", "원천세납부서", "연도별상세",
-  "신고도움·기장의무", "근로자인원", "조회상태·진단", "상세데이터(JSON)",
+  "신고도움·기장의무", "근로자인원", "조회상태·진단", "비고",
   "사업자상태", "폐업일자", "사업자상태 원문"
 ];
 var MAIL_TO = "juneonepark@gmail.com,frinion22@gmail.com";
@@ -181,7 +188,7 @@ function buildBody(d, now) {
     bizStatusLine +
     (isClosedBiz(d) ? "※ 폐업 사업장 건입니다 — 과거 귀속분 경정청구 대상인지 확인하세요." + nl : "") +
     "- 이메일/주소: " + (d.email || "-") + nl +
-    "- 업종/주민번호: " + (d.industry || "-") + nl +
+    "- 업종: " + (d.industry || "-") + nl +
     "- 직원여부/메모: " + (d.has_employees || "-") + nl +
     "- 담당자코드: " + (d.ref_code || "-") + nl + nl;
 
@@ -202,7 +209,7 @@ function buildBody(d, now) {
       "- 근로자 인원: " + (d.workers_detail || "-") + nl +
       "- 조회 상태: " + (d.status_detail || "-") + nl;
     if (d.years_detail) out += "- 연도별 매출/매입:" + nl + d.years_detail + nl;
-    out += nl + "※ 상세 원본(JSON)은 시트 Y열에 저장됩니다." + nl + nl;
+    out += nl;
   }
 
   out += "접수일시: " + now;
@@ -212,7 +219,7 @@ function buildBody(d, now) {
 function ensureDetailHeader(sheet) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(["접수일시", "접수번호", "유형", "대표자", "상호명", "사업자번호", "연락처",
-      "이메일/사업장주소", "업종/주민등록번호", "직원여부", "추천코드"].concat(HEADERS_DETAIL));
+      "이메일 / 사업장 주소", "업종", "직원여부", "추천코드"].concat(HEADERS_DETAIL));
     return;
   }
   if (sheet.getRange(1, 12).getValue() === "") {
