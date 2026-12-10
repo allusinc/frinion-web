@@ -13,7 +13,22 @@
  *  · biz_status(사업자상태) / biz_closed_date(폐업일자) / biz_status_detail(홈택스 원문 필드)
  *  · 폐업 건은 유형·메일 제목에 [폐업사업장] 을 붙여 한눈에 구분한다.
  *  · no_mail: true 로 호출하면 시트에만 저장하고 메일은 보내지 않는다(배포 점검용).
+ *
+ * 2026-12-10 변경: 최신 접수가 항상 맨 위(2행)에 오도록 저장 방식을 바꿨다.
+ *  · 기존 appendRow 는 맨 아래에 쌓여 오래된 순서로 보였다 → insertRowBefore(2) 후 2행에 쓴다.
+ *  · 헤더는 1행 그대로 두고, 새 행만 2행에 끼워 넣어 아래 기존 행은 한 칸씩 밀린다.
  */
+
+/** 새 행을 헤더(1행) 바로 아래 2행에 삽입한다 — 최신 접수가 항상 맨 위. */
+function insertNewRow(sheet, row) {
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(row); // 완전히 빈 시트면 그 행이 1행이 된다(헤더는 호출부에서 먼저 넣는다).
+    return;
+  }
+  sheet.insertRowBefore(2);
+  sheet.getRange(2, 1, 1, row.length).setValues([row]);
+}
+
 var HEADERS_DETAIL = [
   "예상환급구간", "최근5년매출합계", "최근5년매입합계", "현금영수증매출", "현금영수증매입",
   "납부세액합계", "종합소득세납부서", "부가가치세납부서", "원천세납부서", "연도별상세",
@@ -67,7 +82,8 @@ function handleGnPartnersConsult(data, now) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow(["접수일시", "접수번호", "컨설팅구분", "성함", "상호/병원명", "연락처", "지역", "관심분야", "문의내용", "상태"]);
   }
-  sheet.appendRow(row);
+  sheet.insertRowBefore(2);
+  sheet.getRange(2, 1, 1, row.length).setValues([row]);
   if (!data.no_mail) {
     try { MailApp.sendEmail(GN_MAIL_TO, subject, body); } catch (err) { /* 메일 실패해도 저장 유지 */ }
   }
@@ -93,7 +109,7 @@ function doPost(e) {
   }
 
   ensureDetailHeader(sheet);
-  sheet.appendRow(row);
+  insertNewRow(sheet, row);
   if (!data.no_mail) {
     try { MailApp.sendEmail(MAIL_TO, subject, body); } catch (err) { /* 메일 실패해도 저장은 유지 */ }
   }
